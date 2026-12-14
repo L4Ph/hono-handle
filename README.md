@@ -280,12 +280,17 @@ Unmounts a tree rendered into the container.
 ## Verification
 
 ```sh
-npm run test:run        # unit tests
+npm run test:run        # jsdom unit tests
+npm run test:browser    # real Chromium via Vitest Browser Mode
 npm run test:oracles    # oracle tests
+npm run test:all        # all three
 ```
+
+`test:browser` uses Playwright with the locally installed Google Chrome (`channel: "chrome"`). It covers the same setup/update/context/queueTask/keyed/root behavior in a real browser and drives the Ramen CRUD example end to end.
 
 Current oracle results:
 
+- Browser Mode: **27 tests passed** in real Chromium, including the Ramen CRUD flow.
 - `src/setup.ts`, `src/context.ts`, `src/internal/context.ts`: **0 gaps**.
 - `examples/ramen/server/store.ts`: **0 gaps** (68 of 68 mutants killed).
 - `src/dom.ts`: 194 gaps remain of 683 mutants (the public update, context, keyed, task, attribute, event, ref, root, and error laws pass; the remaining gaps are mostly unreached defensive branches and equivalent mutants).
