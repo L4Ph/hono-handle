@@ -1,4 +1,4 @@
-import { playwright } from "@vitest/browser-playwright";
+import { preview } from "@vitest/browser-preview";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -15,13 +15,7 @@ export default defineConfig({
     include: ["browser/**/*.browser.test.tsx"],
     browser: {
       enabled: true,
-      headless: true,
-      provider: playwright({
-        launchOptions: {
-          channel: "chrome",
-          headless: true,
-        },
-      }),
+      provider: preview(),
       instances: [{ browser: "chromium" }],
     },
   },

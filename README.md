@@ -280,18 +280,18 @@ Unmounts a tree rendered into the container.
 ## Verification
 
 ```sh
-npm run test:run             # jsdom unit tests
-npm run test:browser         # headless Chromium via Playwright
-npm run test:browser:preview # open a browser preview with @vitest/browser-preview
-npm run test:oracles         # oracle tests
-npm run test:all             # unit + headless browser + oracles
+npm run test:run          # jsdom unit tests
+npm run test:browser      # Vitest Browser Mode with the preview provider
+npm run test:browser:watch # keep the browser preview open while editing
+npm run test:oracles      # oracle tests
+npm run test:all          # unit + browser + oracles
 ```
 
-`test:browser` uses Playwright with the locally installed Google Chrome (`channel: "chrome"`), so it does not need a Playwright browser download. It covers the same setup/update/context/queueTask/keyed/root behavior in a real browser and drives the Ramen CRUD example end to end.
+`test:browser` uses `@vitest/browser-preview`: it opens a visible Chromium, runs the tests in a real browser, and exits. `test:browser:watch` keeps the preview open. Since this project does not run a CI browser job, the preview provider is the only browser provider configured.
 
-`test:browser:preview` is the `preview` provider: it opens a visible browser so you can watch the tests locally. Since CI is not part of this project's workflow, this is enough for manual checks. The headless Playwright run stays the default because it is repeatable and uses CDP events rather than simulated events.
+The browser suite covers the same setup/update/context/queueTask/keyed/root behavior as the jsdom suite and drives the Ramen CRUD example end to end.
 
-Current oracle results:
+Current results:
 
 - Browser Mode: **27 tests passed** in real Chromium, including the Ramen CRUD flow.
 - `src/setup.ts`, `src/context.ts`, `src/internal/context.ts`: **0 gaps**.
