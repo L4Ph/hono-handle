@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { render, unmount } from "hono-handle";
 import type { Component } from "hono-handle";
 import type { Child } from "hono/jsx";
-import { renderToString } from "hono-handle/server";
+import { renderToStream, renderToString } from "hono-handle/server";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -37,7 +37,7 @@ describe("server rendering and hydration", () => {
       );
     };
 
-    const html = renderToString(<App />);
+    const html = await renderToString(<App />);
     expect(html).toContain('<div id="app">');
     expect(html).toContain("<button>0</button>");
     expect(html).toContain("<!--$-->");
@@ -78,7 +78,7 @@ describe("server rendering and hydration", () => {
       </Theme>
     );
 
-    const html = renderToString(<App />);
+    const html = await renderToString(<App />);
     expect(html).toBe("<span>dark</span>");
 
     const container = makeContainer();
@@ -95,7 +95,7 @@ describe("server rendering and hydration", () => {
       return () => <p title={handle.props.label}>{handle.props.label}</p>;
     };
     const container = makeContainer();
-    container.innerHTML = renderToString(<App label="one" />);
+    container.innerHTML = await renderToString(<App label="one" />);
     const root = render(<App label="one" />, container);
     expect(container.innerHTML).toBe('<p title="one">one</p>');
 
@@ -105,5 +105,12 @@ describe("server rendering and hydration", () => {
     unmount(container);
     expect(container.innerHTML).toBe("");
     container.remove();
+  });
+
+  test("renders to a readable stream", async () => {
+    const App: Component = () => () => <p>streamed</p>;
+    const stream = renderToStream(<App />);
+    const html = await new Response(stream).text();
+    expect(html).toBe("<p>streamed</p>");
   });
 });

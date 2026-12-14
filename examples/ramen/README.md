@@ -49,15 +49,16 @@ The client calls `createRoot().render()`; the first render hydrates the server m
 
 ## API
 
-| Method   | Path               | Description               |
-| -------- | ------------------ | ------------------------- |
-| `GET`    | `/api/shops?q=`    | List or search shops      |
-| `GET`    | `/api/shops/:id`   | Read one shop             |
-| `POST`   | `/api/shops`       | Create a shop             |
-| `PATCH`  | `/api/shops/:id`   | Update a shop             |
-| `DELETE` | `/api/shops/:id`   | Delete a shop             |
-| `POST`   | `/api/shops/reset` | Restore the seeded data   |
-| `GET`    | `/api/meta`        | Store and source metadata |
+| Method   | Path               | Description                     |
+| -------- | ------------------ | ------------------------------- |
+| `GET`    | `/api/shops?q=`    | List or search shops            |
+| `GET`    | `/api/shops/:id`   | Read one shop                   |
+| `GET`    | `/stream`          | SSR page via `renderToStream()` |
+| `POST`   | `/api/shops`       | Create a shop                   |
+| `PATCH`  | `/api/shops/:id`   | Update a shop                   |
+| `DELETE` | `/api/shops/:id`   | Delete a shop                   |
+| `POST`   | `/api/shops/reset` | Restore the seeded data         |
+| `GET`    | `/api/meta`        | Store and source metadata       |
 
 The store is in memory. Restarting the API server resets it.
 

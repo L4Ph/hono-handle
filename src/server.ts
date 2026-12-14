@@ -240,11 +240,28 @@ const renderComponent = (vnode: VNodeObject, component: Component<AnyProps, unkn
   }
 };
 
+const renderHtml = (vnode: Child): string => {
+  resetComponentIds();
+  return renderVNode(vnode);
+};
+
 /**
  * Render a tree to HTML. `handle.update()` throws and `handle.queueTask()`
  * does nothing.
  */
-export const renderToString = (vnode: Child): string => {
-  resetComponentIds();
-  return renderVNode(vnode);
+export const renderToString = async (vnode: Child): Promise<string> => renderHtml(vnode);
+
+/**
+ * Render a tree to a readable stream. The current implementation emits a
+ * single HTML chunk, but the API is ready for real streaming.
+ */
+export const renderToStream = (vnode: Child): ReadableStream<Uint8Array> => {
+  const html = renderHtml(vnode);
+  const bytes = new TextEncoder().encode(html);
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
 };

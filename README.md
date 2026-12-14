@@ -13,9 +13,9 @@ import { renderToString } from "hono-handle/server";
 import { App } from "./app.js";
 
 const app = new Hono();
-app.get("/", (c) =>
+app.get("/", async (c) =>
   c.html(`<!doctype html>
-    <div id="app">${renderToString(<App />)}</div>
+    <div id="app">${await renderToString(<App />)}</div>
     <script type="module" src="/client.tsx"></script>`),
 );
 
@@ -127,7 +127,7 @@ unmount(container); // unmount a root created by render()
 ```tsx
 // server
 import { renderToString } from "hono-handle/server";
-const html = renderToString(<App />);
+const html = await renderToString(<App />);
 
 // client
 import { createRoot } from "hono-handle";
@@ -135,7 +135,9 @@ const root = createRoot(document.getElementById("app")!);
 root.render(<App />);
 ```
 
-`renderToString()` renders setup components once and emits hydration markers. `handle.update()` throws and `handle.queueTask()` is a no-op during server rendering. The first `createRoot().render()` hydrates existing server markup, attaches listeners, and restores component state without recreating the DOM.
+`renderToString()` is async and renders setup components once and emits hydration markers. `handle.update()` throws and `handle.queueTask()` is a no-op during server rendering. The first `createRoot().render()` hydrates existing server markup, attaches listeners, and restores component state without recreating the DOM.
+
+For streaming, `renderToStream()` returns a `ReadableStream<Uint8Array>`. The current implementation emits one HTML chunk, but the API is ready for chunked output.
 
 ## Client-only islands
 
@@ -151,7 +153,7 @@ This is an escape hatch for widgets and client-only screens. The default applica
 
 ## Limits
 
-- `renderToString()` is a single synchronous pass. There is no streaming, Suspense, or async render result.
+- `renderToString()` is a single pass and `renderToStream()` currently emits one chunk. There is no Suspense or async render result.
 - Own renderer: Hono hook components, `hono/jsx/dom` intrinsic wrappers, `ErrorBoundary`, and `Suspense` are not supported.
 - Every function component must return a render function; `(props) => JSX` components are not supported.
 - Setup components are synchronous.

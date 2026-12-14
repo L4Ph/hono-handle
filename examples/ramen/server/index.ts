@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createRamenApp } from "./app.js";
-import { renderApp } from "./render.js";
+import { renderApp, renderAppStream } from "./render.js";
 import type { Shop } from "./store.js";
 
 const RAMEN_API = "https://ramen-api.dev/shops";
@@ -63,14 +63,8 @@ const readManifest = (): ManifestEntry | undefined => {
   return manifest["src/main.tsx"] ?? Object.values(manifest).find((entry) => entry.isEntry);
 };
 
-const page = (
-  body: string,
-  entry: ManifestEntry | undefined,
-  dev: boolean,
-  initialShops: Shop[],
-): string => {
+const pageHead = (entry: ManifestEntry | undefined, dev: boolean, initialShops: Shop[]): string => {
   const serialized = JSON.stringify(initialShops).replace(/</g, "\\u003c");
-  const client = dev ? "http://localhost:5173/src/main.tsx" : entry ? `/${entry.file}` : undefined;
   const styles = dev ? [] : (entry?.css ?? []);
   return `<!doctype html>
 <html lang="en">
@@ -86,11 +80,47 @@ const page = (
     ${styles.map((href) => `<link rel="stylesheet" href="/${href}" />`).join("\n    ")}
   </head>
   <body>
-    <div id="app">${body}</div>
     <script>window.__INITIAL_SHOPS__ = ${serialized};</script>
+    <div id="app">`;
+};
+
+const pageTail = (entry: ManifestEntry | undefined, dev: boolean): string => {
+  const client = dev ? "http://localhost:5173/src/main.tsx" : entry ? `/${entry.file}` : undefined;
+  return `</div>
     ${client ? `<script type="module" src="${client}"></script>` : ""}
   </body>
 </html>`;
+};
+
+const page = (
+  body: string,
+  entry: ManifestEntry | undefined,
+  dev: boolean,
+  initialShops: Shop[],
+): string => `${pageHead(entry, dev, initialShops)}${body}${pageTail(entry, dev)}`;
+
+const streamPage = (
+  entry: ManifestEntry | undefined,
+  dev: boolean,
+  initialShops: Shop[],
+): ReadableStream<Uint8Array> => {
+  const body = renderAppStream(initialShops);
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      controller.enqueue(encoder.encode(pageHead(entry, dev, initialShops)));
+      const reader = body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        controller.enqueue(value);
+      }
+      controller.enqueue(encoder.encode(pageTail(entry, dev)));
+      controller.close();
+    },
+  });
 };
 
 const seed = await loadSeed();
@@ -102,7 +132,12 @@ if (!dev && !entry) {
   throw new Error("Client manifest not found. Run `npm run example:ramen:build` first.");
 }
 app.get("/favicon.ico", (c) => c.body(null, 204));
-app.get("/", (c) => c.html(page(renderApp(seed), entry, dev, seed)));
+app.get("/", async (c) => c.html(page(await renderApp(seed), entry, dev, seed)));
+app.get("/stream", (c) =>
+  c.body(streamPage(entry, dev, seed), 200, {
+    "content-type": "text/html; charset=utf-8",
+  }),
+);
 
 if (!dev && existsSync("./dist")) {
   app.use("/*", serveStatic({ root: "./dist" }));

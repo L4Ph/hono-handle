@@ -224,7 +224,7 @@ describe("Ramen CRUD example", () => {
   test("hydrates the server-rendered shell", async () => {
     const container = document.createElement("div");
     document.body.append(container);
-    container.innerHTML = renderToString(<App />);
+    container.innerHTML = await renderToString(<App />);
     expect(container.querySelectorAll(".app")).toHaveLength(1);
     expect(container.textContent).toContain("Loading ramen");
 
