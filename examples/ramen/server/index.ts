@@ -1,7 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createRamenApp } from "./app.js";
+import { renderApp } from "./render.js";
 import type { Shop } from "./store.js";
 
 const RAMEN_API = "https://ramen-api.dev/shops";
@@ -15,6 +16,12 @@ const FALLBACK_SHOPS: Shop[] = [
     photos: [],
   },
 ];
+
+type ManifestEntry = {
+  file: string;
+  css?: string[];
+  isEntry?: boolean;
+};
 
 const normalizeShop = (shop: Shop): Shop => ({
   id: String(shop.id),
@@ -47,15 +54,62 @@ const loadSeed = async (): Promise<Shop[]> => {
   }
 };
 
+const readManifest = (): ManifestEntry | undefined => {
+  const path = "./dist/.vite/manifest.json";
+  if (!existsSync(path)) {
+    return undefined;
+  }
+  const manifest = JSON.parse(readFileSync(path, "utf8")) as Record<string, ManifestEntry>;
+  return manifest["src/main.tsx"] ?? Object.values(manifest).find((entry) => entry.isEntry);
+};
+
+const page = (
+  body: string,
+  entry: ManifestEntry | undefined,
+  dev: boolean,
+  initialShops: Shop[],
+): string => {
+  const serialized = JSON.stringify(initialShops).replace(/</g, "\\u003c");
+  const client = dev ? "http://localhost:5173/src/main.tsx" : entry ? `/${entry.file}` : undefined;
+  const styles = dev ? [] : (entry?.css ?? []);
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🍜%3C/text%3E%3C/svg%3E"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A Ramen API CRUD example built with hono-handle." />
+    <title>Ramen CRUD — hono-handle</title>
+    ${styles.map((href) => `<link rel="stylesheet" href="/${href}" />`).join("\n    ")}
+  </head>
+  <body>
+    <div id="app">${body}</div>
+    <script>window.__INITIAL_SHOPS__ = ${serialized};</script>
+    ${client ? `<script type="module" src="${client}"></script>` : ""}
+  </body>
+</html>`;
+};
+
 const seed = await loadSeed();
 const app = createRamenApp(seed);
 
-if (existsSync("./dist")) {
+const dev = process.env.RAMEN_DEV === "1";
+const entry = readManifest();
+if (!dev && !entry) {
+  throw new Error("Client manifest not found. Run `npm run example:ramen:build` first.");
+}
+app.get("/favicon.ico", (c) => c.body(null, 204));
+app.get("/", (c) => c.html(page(renderApp(seed), entry, dev, seed)));
+
+if (!dev && existsSync("./dist")) {
   app.use("/*", serveStatic({ root: "./dist" }));
   app.get("*", serveStatic({ path: "./dist/index.html" }));
 }
 
 const port = Number(process.env.PORT ?? 8787);
 serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`Ramen API proxy listening on http://localhost:${info.port}`);
+  console.log(`Ramen app listening on http://localhost:${info.port}`);
 });

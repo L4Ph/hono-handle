@@ -1,0 +1,106 @@
+/** @jsxImportSource hono-handle */
+import { describe, expect, test } from "vitest";
+import { createHandleContext, hydrate, unmount } from "hono-handle";
+import type { Component } from "hono-handle";
+import { renderToString } from "hono-handle/server";
+
+const flush = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+const makeContainer = (): HTMLElement => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  return container;
+};
+
+describe("server rendering and hydration", () => {
+  test("renders setup components to HTML and hydrates without recreating nodes", async () => {
+    const App: Component = (handle) => {
+      let count = 0;
+      return () => (
+        <div id="app">
+          <button
+            onClick={() => {
+              count++;
+              handle.update();
+            }}
+          >
+            {count}
+          </button>
+          {null}
+          <>
+            <span>fragment</span>
+          </>
+        </div>
+      );
+    };
+
+    const html = renderToString(<App />);
+    expect(html).toContain('<div id="app">');
+    expect(html).toContain("<button>0</button>");
+    expect(html).toContain("<!--$-->");
+    expect(html).toContain("<!--[-->");
+
+    const container = makeContainer();
+    container.innerHTML = html;
+    const button = container.querySelector("button") as HTMLButtonElement;
+    const root = hydrate(<App />, container);
+
+    expect(container.querySelector("button")).toBe(button);
+    expect(container.textContent).toBe("0fragment");
+
+    button.click();
+    await flush();
+    expect(container.textContent).toBe("1fragment");
+    root.unmount();
+    container.remove();
+  });
+
+  test("hydrates context and cleans up components", async () => {
+    const Theme = createHandleContext("light");
+    let cleaned = 0;
+    const Label: Component = (handle) => {
+      handle.signal.addEventListener("abort", () => {
+        cleaned++;
+      });
+      return () => <span>{handle.context.get(Theme)}</span>;
+    };
+    const App: Component = (handle) => {
+      handle.context.set(Theme, "dark");
+      return () => (
+        <div>
+          <Label />
+        </div>
+      );
+    };
+
+    const html = renderToString(<App />);
+    expect(html).toBe("<div><span>dark</span></div>");
+
+    const container = makeContainer();
+    container.innerHTML = html;
+    const root = hydrate(<App />, container);
+    expect(container.innerHTML).toBe("<div><span>dark</span></div>");
+    root.unmount();
+    expect(cleaned).toBe(1);
+    container.remove();
+  });
+
+  test("hydrates nested text, elements, and updates", async () => {
+    const App: Component<{ label: string }> = (handle) => {
+      return () => <p title={handle.props.label}>{handle.props.label}</p>;
+    };
+    const container = makeContainer();
+    container.innerHTML = renderToString(<App label="one" />);
+    const root = hydrate(<App label="one" />, container);
+    expect(container.innerHTML).toBe('<p title="one">one</p>');
+
+    root.render(<App label="two" />);
+    await flush();
+    expect(container.innerHTML).toBe('<p title="two">two</p>');
+    unmount(container);
+    expect(container.innerHTML).toBe("");
+    container.remove();
+  });
+});

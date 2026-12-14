@@ -22,10 +22,10 @@ The server seeds an in-memory store from `https://ramen-api.dev/shops`. If the A
 
 Development runs two processes:
 
-- Hono API on `http://localhost:8787` (`tsx watch server/index.ts`)
-- Vite on `http://localhost:5173` (`vp dev`), proxying `/api` to 8787
+- Hono on `http://localhost:8787` renders the SSR page and serves the API.
+- Vite on `http://localhost:5173` serves the transformed client modules and HMR. Open the app at 8787, not 5173.
 
-Vite is only there for JSX/TypeScript transformation and HMR. In production, Vite writes `dist/`, and Hono serves it with `serveStatic`:
+In production, Vite writes `dist/`, and Hono serves the SSR page, the built assets, and the API from one process:
 
 ```sh
 npm run example:ramen:build
@@ -33,18 +33,19 @@ npm run example:ramen:start
 # UI and API: http://localhost:8787
 ```
 
-`hono-handle` is a client-side runtime. Hono does not render the UI; the server entry is a normal Hono API that also serves the built client.
+The client uses `hydrate()` to reuse the server markup and restore component state. Vite is only the client build/dev server; Hono is the application server.
 
 ## What it demonstrates
 
 - Setup components with state in closures
+- Server rendering with `renderToString` and hydration with `hydrate`
 - `handle.update()` for every list, form, and toast change
 - `handle.context` for the toast notifier shared by cards and details
 - `handle.queueTask` for focusing the form input after it mounts
 - `handle.id` for a form label/input pair
 - `handle.signal` for aborting requests and timers on unmount
 - Keyed child components that keep their state when the list reorders
-- A separate server entry (`server/index.ts`) using Hono for the REST API
+- One Hono server entry for SSR, static assets, and the REST API
 
 ## API
 

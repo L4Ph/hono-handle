@@ -451,7 +451,7 @@ const createTextMount = (value: string | number, parent: Node, before: Node | nu
 };
 
 const createEmptyMount = (parent: Node, before: Node | null): EmptyMount => {
-  const node = document.createComment("");
+  const node = document.createComment("$");
   parent.insertBefore(node, before);
   return { kind: "empty", parent, node };
 };
@@ -462,8 +462,8 @@ const createFragmentMount = (
   before: Node | null,
   key: unknown,
 ): FragmentMount => {
-  const start = document.createComment("h");
-  const end = document.createComment("/h");
+  const start = document.createComment("[");
+  const end = document.createComment("]");
   parent.insertBefore(start, before);
   parent.insertBefore(end, before);
   const mount: FragmentMount = {
@@ -869,18 +869,242 @@ const schedule = (mount: ComponentMount): void => {
   queueMicrotask(flushDirty);
 };
 
+type HydrationCursor = { node: Node | null };
+
+const advanceCursor = (cursor: HydrationCursor): void => {
+  cursor.node = cursor.node?.nextSibling ?? null;
+};
+
+const isComment = (node: Node | null, data: string): node is Comment =>
+  node != null && node.nodeType === Node.COMMENT_NODE && (node as Comment).data === data;
+
+const hydrateTextMount = (
+  value: string | number,
+  parent: Node,
+  cursor: HydrationCursor,
+): TextMount => {
+  const text = String(value);
+  if (cursor.node?.nodeType === Node.TEXT_NODE) {
+    const node = cursor.node as Text;
+    if (node.data !== text) {
+      node.data = text;
+    }
+    advanceCursor(cursor);
+    return { kind: "text", parent, node, value: text };
+  }
+  const node = document.createTextNode(text);
+  parent.insertBefore(node, cursor.node);
+  return { kind: "text", parent, node, value: text };
+};
+
+const hydrateEmptyMount = (parent: Node, cursor: HydrationCursor): EmptyMount => {
+  if (isComment(cursor.node, "$")) {
+    const node = cursor.node;
+    advanceCursor(cursor);
+    return { kind: "empty", parent, node };
+  }
+  const node = document.createComment("$");
+  parent.insertBefore(node, cursor.node);
+  return { kind: "empty", parent, node };
+};
+
+const hydrateFragmentMount = (
+  children: Child[],
+  parent: Node,
+  cursor: HydrationCursor,
+  key: unknown,
+): FragmentMount => {
+  let start: Comment;
+  if (isComment(cursor.node, "[")) {
+    start = cursor.node;
+    advanceCursor(cursor);
+  } else {
+    start = document.createComment("[");
+    parent.insertBefore(start, cursor.node);
+  }
+
+  const mount: FragmentMount = {
+    kind: "fragment",
+    parent,
+    key,
+    start,
+    end: undefined as unknown as Comment,
+    children: [],
+  };
+  for (const child of children) {
+    mount.children.push(hydrateVNode(child, parent, cursor));
+  }
+
+  if (isComment(cursor.node, "]")) {
+    mount.end = cursor.node;
+    advanceCursor(cursor);
+  } else {
+    mount.end = document.createComment("]");
+    parent.insertBefore(mount.end, cursor.node);
+  }
+  return mount;
+};
+
+const hydrateElementMount = (
+  vnode: VNodeObject,
+  parent: Node,
+  cursor: HydrationCursor,
+): ElementMount => {
+  const tag = vnode.tag as string;
+  let node = cursor.node;
+  if (node?.nodeType === Node.ELEMENT_NODE && (node as Element).tagName.toLowerCase() === tag) {
+    advanceCursor(cursor);
+  } else {
+    const created = document.createElement(tag);
+    if (node) {
+      parent.replaceChild(created, node);
+    } else {
+      parent.appendChild(created);
+    }
+    cursor.node = created.nextSibling;
+    node = created;
+  }
+
+  const mount: ElementMount = {
+    kind: "element",
+    parent,
+    node: node as Element,
+    tag,
+    key: getKey(vnode),
+    children: [],
+    props: {},
+    listeners: new Map(),
+    hasInnerHTML: false,
+  };
+  updateElementProps(mount, vnode.props);
+  if (!isVoidElement(tag) && !mount.hasInnerHTML) {
+    const childCursor: HydrationCursor = { node: mount.node.firstChild };
+    for (const child of getChildren(vnode)) {
+      mount.children.push(hydrateVNode(child, mount.node, childCursor));
+    }
+    while (childCursor.node) {
+      const current = childCursor.node;
+      const next = current.nextSibling;
+      current.parentNode?.removeChild(current);
+      childCursor.node = next;
+    }
+  }
+  return mount;
+};
+
+const hydrateComponentMount = (
+  vnode: VNodeObject,
+  parent: Node,
+  cursor: HydrationCursor,
+): ComponentMount => {
+  const tag = vnode.tag as Function;
+  const instance = createComponentInstance(vnode, tag);
+  const mount: ComponentMount = {
+    kind: "component",
+    parent,
+    tag,
+    key: getKey(vnode),
+    instance,
+    output: undefined as unknown as Mount,
+    vnode,
+  };
+  instance.mount = mount;
+
+  let pushed = false;
+  try {
+    instance.contextSnapshot = snapshotContext();
+    instance.phase = "setup";
+    const render = instance.component(instance.handle);
+    if (typeof render !== "function") {
+      throw new Error(
+        `${componentName(tag)} must return a render function, received ${typeof render}`,
+      );
+    }
+    instance.render = render;
+    instance.phase = "render";
+    instance.updateController = new AbortController();
+    pushContext(instance.contextValues);
+    pushed = true;
+    try {
+      mount.output = hydrateVNode(render(), parent, cursor);
+    } finally {
+      popContext();
+      pushed = false;
+    }
+    instance.phase = "idle";
+    commit(instance);
+    return mount;
+  } catch (error) {
+    if (pushed) {
+      popContext();
+    }
+    instance.removed = true;
+    instance.connected.abort();
+    instance.updateController.abort();
+    const aborted = AbortSignal.abort();
+    resolvePending(instance, aborted);
+    runTasks(instance.currentTasks.splice(0), aborted);
+    runTasks(instance.pendingTasks.splice(0), aborted);
+    if (mount.output) {
+      unmountMount(mount.output);
+    }
+    throw error;
+  }
+};
+
+const hydrateVNode = (vnode: VNode, parent: Node, cursor: HydrationCursor): Mount => {
+  if (isText(vnode)) {
+    return hydrateTextMount(vnode, parent, cursor);
+  }
+  if (isEmpty(vnode)) {
+    return hydrateEmptyMount(parent, cursor);
+  }
+  if (isPromiseLike(vnode)) {
+    throw new Error("hono-handle does not support async render results. Return JSX synchronously.");
+  }
+  if (Array.isArray(vnode)) {
+    return hydrateFragmentMount(vnode, parent, cursor, undefined);
+  }
+  if (!isVNode(vnode)) {
+    return hydrateTextMount(valueToString(vnode), parent, cursor);
+  }
+  if (isFragmentVNode(vnode)) {
+    return hydrateFragmentMount(getChildren(vnode), parent, cursor, getKey(vnode));
+  }
+  if (typeof vnode.tag === "string") {
+    return hydrateElementMount(vnode, parent, cursor);
+  }
+  if (typeof vnode.tag === "function") {
+    return hydrateComponentMount(vnode, parent, cursor);
+  }
+  throw new Error(`Unsupported JSX tag: ${String(vnode.tag)}`);
+};
+
 const roots = new WeakMap<Container, Root>();
 
 const createRootInternal = (container: Container, options?: RootOptions): Root => {
-  if (options && Object.keys(options).length > 0) {
+  const hydrate = options?.hydrate === true;
+  const unknownOptions = options ? Object.keys(options).filter((key) => key !== "hydrate") : [];
+  if (unknownOptions.length > 0) {
     console.warn("hono-handle createRoot options are not supported");
   }
   let tree: Mount | undefined;
+  let shouldHydrate = hydrate;
 
   const root: Root = {
     render(children: Child) {
       if (tree) {
         tree = patchMount(tree, children);
+      } else if (shouldHydrate) {
+        shouldHydrate = false;
+        const cursor: HydrationCursor = { node: container.firstChild };
+        tree = hydrateVNode(children, container, cursor);
+        while (cursor.node) {
+          const current = cursor.node;
+          const next = current.nextSibling;
+          current.parentNode?.removeChild(current);
+          cursor.node = next;
+        }
       } else {
         container.replaceChildren();
         tree = mountVNode(children, container, null);
@@ -919,6 +1143,23 @@ export const render = (children: Child, container: Container): Root => {
   root.render(children);
   return root;
 };
+
+/**
+ * Hydrate server-rendered markup. The existing DOM nodes are reused.
+ */
+export const hydrateRoot = (children: Child, container: Container): Root => {
+  let root = roots.get(container);
+  if (!root) {
+    root = createRootInternal(container, { hydrate: true });
+  }
+  root.render(children);
+  return root;
+};
+
+/**
+ * Hydrate server-rendered markup. Alias for `hydrateRoot(children, container)`.
+ */
+export const hydrate = hydrateRoot;
 
 /**
  * Unmount a tree rendered into the container.

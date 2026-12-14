@@ -82,4 +82,10 @@ export interface Root {
 /**
  * Options for `createRoot()`.
  */
-export type RootOptions = Record<string, never>;
+export type RootOptions = {
+  /**
+   * Hydrate existing server-rendered markup instead of clearing the
+   * container on the first render.
+   */
+  hydrate?: boolean;
+};

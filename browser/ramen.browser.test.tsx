@@ -1,8 +1,9 @@
 /** @jsxImportSource hono-handle */
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { render } from "hono-handle";
+import { hydrate, render } from "hono-handle";
 import { App } from "../examples/ramen/src/app.tsx";
 import type { Shop } from "../examples/ramen/src/api.ts";
+import { renderToString } from "hono-handle/server";
 
 const seed: Shop[] = [
   {
@@ -218,5 +219,22 @@ describe("Ramen CRUD example", () => {
     setInput(search, "alpha");
     await waitFor(() => cards().length === 1);
     expect(cards()[0].textContent).toContain("Alpha Ramen");
+  });
+
+  test("hydrates the server-rendered shell", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(<App />);
+    expect(container.querySelectorAll(".app")).toHaveLength(1);
+    expect(container.textContent).toContain("Loading ramen");
+
+    const root = hydrate(<App />, container);
+    await waitFor(() => container.querySelectorAll(".shop-card").length === 2);
+    expect(container.querySelectorAll(".app")).toHaveLength(1);
+    expect(container.textContent).toContain("Alpha Ramen");
+    (container.querySelector(".shop-card") as HTMLElement).click();
+    await waitFor(() => container.querySelector(".detail"));
+    root.unmount();
+    container.remove();
   });
 });

@@ -263,10 +263,14 @@ const ShopForm: Component<ShopFormProps> = (handle) => {
   };
 };
 
-export const App: Component = (handle) => {
-  let shops: Shop[] = [];
+type AppProps = {
+  initialShops?: Shop[];
+};
+
+export const App: Component<AppProps> = (handle) => {
+  let shops: Shop[] = handle.props.initialShops ?? [];
   let query = "";
-  let loading = true;
+  let loading = !handle.props.initialShops;
   let error = "";
   let selectedId: string | null = null;
   let editing: Shop | null = null;
@@ -453,7 +457,7 @@ export const App: Component = (handle) => {
   });
 
   handle.queueTask((signal) => {
-    if (!signal.aborted) {
+    if (!signal.aborted && !handle.props.initialShops) {
       void load();
     }
   });

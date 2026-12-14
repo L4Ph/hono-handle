@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,web -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
-    "dev:server": "tsx watch server/index.ts",
+    "dev:server": "RAMEN_DEV=1 tsx watch server/index.ts",
     "dev:client": "vp dev",
     "build": "vp build",
     "start": "tsx server/index.ts",

@@ -25,6 +25,7 @@
     ".": "./dist/index.mjs",
     "./jsx-dev-runtime": "./dist/jsx-dev-runtime.mjs",
     "./jsx-runtime": "./dist/jsx-runtime.mjs",
+    "./server": "./dist/server.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -33,7 +34,7 @@
   "scripts": {
     "build": "vp pack",
     "dev": "vp pack --watch",
-    "test": "vitest run --config vitest.browser.config.ts",
+    "test": "vitest run --config vitest.browser.config.ts --api 0",
     "check": "vp check",
     "prepublishOnly": "vp run build",
     "example:ramen": "npm run build && npm --workspace hono-handle-example-ramen run dev",
@@ -41,9 +42,9 @@
     "example:ramen:check": "npm run build && npm --workspace hono-handle-example-ramen run typecheck",
     "example:ramen:start": "npm --workspace hono-handle-example-ramen run start",
     "test:oracles": "vitest run --config vitest.oracle.config.ts",
-    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts --api 0",
     "test:all": "npm run test:browser && npm run test:oracles",
-    "test:browser:watch": "vitest --config vitest.browser.config.ts",
+    "test:browser:watch": "vitest --config vitest.browser.config.ts --api 0",
     "pretest": "npm run build",
     "pretest:browser": "npm run build",
     "pretest:browser:watch": "npm run build",
