@@ -1,0 +1,46 @@
+{
+  "name": "hono-handle",
+  "version": "0.1.0",
+  "description": "Declarative UI, imperative updates. Handle-based components for Hono JSX.",
+  "keywords": [
+    "handle",
+    "hono",
+    "jsx",
+    "reactive",
+    "ssr",
+    "ui"
+  ],
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./server": "./dist/server.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test",
+    "test:run": "vp test --run",
+    "check": "vp check",
+    "prepublishOnly": "vp run build"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.5",
+    "hono": "^5.0.3",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.9.0"
+  },
+  "peerDependencies": {
+    "hono": "^4.6.0 || ^5.0.0"
+  }
+}
