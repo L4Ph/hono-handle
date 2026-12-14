@@ -42,13 +42,15 @@
     "test:oracles": "vitest run --config vitest.oracle.config.ts",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:all": "npm run test:run && npm run test:browser && npm run test:oracles",
-    "test:browser:watch": "vitest --config vitest.browser.config.ts"
+    "test:browser:watch": "vitest --config vitest.browser.config.ts",
+    "test:browser:preview": "vitest run --config vitest.browser.preview.config.ts"
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.7",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.5",
     "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/browser-preview": "^5.1.2",
     "fast-check": "^4.11.0",
     "hono": "^5.0.3",
     "jsdom": "^31.3.0",

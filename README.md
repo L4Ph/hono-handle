@@ -280,13 +280,16 @@ Unmounts a tree rendered into the container.
 ## Verification
 
 ```sh
-npm run test:run        # jsdom unit tests
-npm run test:browser    # real Chromium via Vitest Browser Mode
-npm run test:oracles    # oracle tests
-npm run test:all        # all three
+npm run test:run             # jsdom unit tests
+npm run test:browser         # headless Chromium via Playwright
+npm run test:browser:preview # open a browser preview with @vitest/browser-preview
+npm run test:oracles         # oracle tests
+npm run test:all             # unit + headless browser + oracles
 ```
 
-`test:browser` uses Playwright with the locally installed Google Chrome (`channel: "chrome"`). It covers the same setup/update/context/queueTask/keyed/root behavior in a real browser and drives the Ramen CRUD example end to end.
+`test:browser` uses Playwright with the locally installed Google Chrome (`channel: "chrome"`), so it does not need a Playwright browser download. It covers the same setup/update/context/queueTask/keyed/root behavior in a real browser and drives the Ramen CRUD example end to end.
+
+`test:browser:preview` is the `preview` provider: it opens a visible browser so you can watch the tests locally. Since CI is not part of this project's workflow, this is enough for manual checks. The headless Playwright run stays the default because it is repeatable and uses CDP events rather than simulated events.
 
 Current oracle results:
 
