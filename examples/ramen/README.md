@@ -33,12 +33,12 @@ npm run example:ramen:start
 # UI and API: http://localhost:8787
 ```
 
-The client uses `hydrate()` to reuse the server markup and restore component state. Vite is only the client build/dev server; Hono is the application server.
+The client calls `createRoot().render()`; the first render hydrates the server markup and restores component state. Vite is only the client build/dev server; Hono is the application server.
 
 ## What it demonstrates
 
 - Setup components with state in closures
-- Server rendering with `renderToString` and hydration with `hydrate`
+- Server rendering with `renderToString` and hydration on the first `createRoot().render()`
 - `handle.update()` for every list, form, and toast change
 - `handle.context` for the toast notifier shared by cards and details
 - `handle.queueTask` for focusing the form input after it mounts

@@ -1,7 +1,8 @@
 /** @jsxImportSource hono-handle */
-import type { Component, Handle } from "hono-handle";
+import type { Component } from "hono-handle";
+import { render } from "hono-handle";
+import type { Child } from "hono/jsx";
 import { describe, expect, test } from "vitest";
-import { createHandleContext, render } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -16,64 +17,77 @@ const click = (container: ParentNode, selector: string): void => {
 };
 
 describe("handle.context", () => {
-  test("returns the default value when no provider exists", () => {
-    const Theme = createHandleContext("light", "Theme");
-    const Label: Component = (handle: Handle<{}>) => {
-      return () => <span>{handle.context.get(Theme)}</span>;
+  test("returns undefined when no provider exists", () => {
+    const Theme: Component<{ value: string; children?: Child }, string> = () => () => null;
+    const Label: Component = (handle) => {
+      return () => <span>{handle.context.get(Theme) ?? "none"}</span>;
     };
     const container = document.createElement("div");
 
     render(<Label />, container);
-    expect(container.innerHTML).toBe("<span>light</span>");
+    expect(container.innerHTML).toBe("<span>none</span>");
   });
 
   test("provides a value to descendants and updates it", async () => {
-    const Theme = createHandleContext("light", "Theme");
-    const Label: Component = (handle: Handle<{}>) => {
-      return () => <span>{handle.context.get(Theme)}</span>;
-    };
-    const Provider: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
+    const Theme: Component<{ value: string; children?: Child }, string> = (handle) => {
       return () => {
-        handle.context.set(Theme, handle.props.value);
-        return <Label />;
+        handle.context.set(handle.props.value);
+        return handle.props.children;
       };
     };
+    const Label: Component = (handle) => {
+      return () => <span>{handle.context.get(Theme)}</span>;
+    };
     const container = document.createElement("div");
-    const root = render(<Provider value="dark" />, container);
+    const root = render(
+      <Theme value="dark">
+        <Label />
+      </Theme>,
+      container,
+    );
 
     expect(container.innerHTML).toBe("<span>dark</span>");
 
-    root.render(<Provider value="light" />);
+    root.render(
+      <Theme value="light">
+        <Label />
+      </Theme>,
+    );
     await flush();
     expect(container.innerHTML).toBe("<span>light</span>");
   });
 
   test("uses the nearest provider", () => {
-    const Theme = createHandleContext("light", "Theme");
-    const Label: Component = (handle: Handle<{}>) => {
+    const Theme: Component<{ value: string; children?: Child }, string> = (handle) => {
+      return () => {
+        handle.context.set(handle.props.value);
+        return handle.props.children;
+      };
+    };
+    const Label: Component = (handle) => {
       return () => <span>{handle.context.get(Theme)}</span>;
-    };
-    const Inner: Component = (handle: Handle<{}>) => {
-      return () => {
-        handle.context.set(Theme, "inner");
-        return <Label />;
-      };
-    };
-    const Outer: Component = (handle: Handle<{}>) => {
-      return () => {
-        handle.context.set(Theme, "outer");
-        return <Inner />;
-      };
     };
     const container = document.createElement("div");
 
-    render(<Outer />, container);
+    render(
+      <Theme value="outer">
+        <Theme value="inner">
+          <Label />
+        </Theme>
+      </Theme>,
+      container,
+    );
     expect(container.innerHTML).toBe("<span>inner</span>");
   });
 
-  test("does not remount children when context is added later", async () => {
-    const Theme = createHandleContext("light", "Theme");
-    const Child: Component = (handle: Handle<{}>) => {
+  test("does not remount children when context changes", async () => {
+    const Theme: Component<{ value: string; children?: Child }, string> = (handle) => {
+      return () => {
+        handle.context.set(handle.props.value);
+        return handle.props.children;
+      };
+    };
+    const ChildCounter: Component = (handle) => {
       let count = 0;
       return () => (
         <button
@@ -86,62 +100,67 @@ describe("handle.context", () => {
         </button>
       );
     };
-    let provide: (() => void) | undefined;
-    const Provider: Component = (handle: Handle<{}>) => {
-      provide = () => {
-        handle.context.set(Theme, "dark");
-        handle.update();
-      };
-      return () => <Child />;
-    };
     const container = document.createElement("div");
-    render(<Provider />, container);
+    const root = render(
+      <Theme value="dark">
+        <ChildCounter />
+      </Theme>,
+      container,
+    );
 
     click(container, "button");
     await flush();
     expect(container.textContent).toBe("1");
 
-    provide?.();
+    root.render(
+      <Theme value="light">
+        <ChildCounter />
+      </Theme>,
+    );
     await flush();
     expect(container.textContent).toBe("1");
   });
 
   test("keeps the last rendered value available to event handlers", async () => {
-    const Theme = createHandleContext("light", "Theme");
-    let read: (() => string) | undefined;
-    const Label: Component = (handle: Handle<{}>) => {
+    const Theme: Component<{ children?: Child }, string> = (handle) => {
+      let next = "dark";
+      const refresh = () => handle.update();
+      return () => {
+        handle.context.set(next);
+        return (
+          <button
+            onClick={() => {
+              next = "clicked";
+              handle.context.set(next);
+            }}
+          >
+            <Label />
+            <i style={{ display: "none" }} onClick={refresh} />
+          </button>
+        );
+      };
+    };
+    let read: (() => string | undefined) | undefined;
+    const Label: Component = (handle) => {
       read = () => handle.context.get(Theme);
       return () => <span>{handle.context.get(Theme)}</span>;
     };
-    let refresh: (() => void) | undefined;
-    const Provider: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
-      handle.context.set(Theme, handle.props.value);
-      refresh = () => {
-        handle.update();
-      };
-      return () => (
-        <button
-          onClick={() => {
-            handle.context.set(Theme, "clicked");
-          }}
-        >
-          <Label />
-        </button>
-      );
-    };
     const container = document.createElement("div");
-    render(<Provider value="dark" />, container);
+    render(
+      <Theme>
+        <Label />
+      </Theme>,
+      container,
+    );
 
     expect(read?.()).toBe("dark");
 
-    // Changing the value without update() does not re-render descendants.
     click(container, "button");
     await flush();
     expect(container.textContent).toBe("dark");
     expect(read?.()).toBe("dark");
 
-    // The next render makes the new value visible.
-    refresh?.();
+    click(container, "i");
     await flush();
     expect(container.textContent).toBe("clicked");
     expect(read?.()).toBe("clicked");

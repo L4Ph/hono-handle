@@ -1,6 +1,6 @@
 import type { Child } from "hono/jsx";
 import { getContextValue, popContext, pushContext, snapshotContext } from "./internal/context.js";
-import type { HandleContextMap } from "./internal/context.js";
+import type { ContextMap } from "./internal/context.js";
 import { nextComponentId, resetComponentIds } from "./internal/ids.js";
 import { isEscapedString, valueToString } from "./internal/value.js";
 import {
@@ -13,7 +13,7 @@ import {
   isVNode,
 } from "./internal/vnode.js";
 import type { VNodeObject } from "./internal/vnode.js";
-import type { Component, Handle, HandleContext } from "./types.js";
+import type { Component, Handle } from "./types.js";
 
 type AnyProps = Record<string, unknown>;
 
@@ -200,20 +200,20 @@ const renderVNode = (vnode: Child): string => {
   throw new Error(`Unsupported JSX tag: ${String(vnode.tag)}`);
 };
 
-const renderComponent = (vnode: VNodeObject, component: Component<AnyProps>): string => {
-  const contextValues = new Map<HandleContext<unknown>, unknown>();
-  const contextSnapshot: HandleContextMap = snapshotContext();
+const renderComponent = (vnode: VNodeObject, component: Component<AnyProps, unknown>): string => {
+  const contextValues = new Map<Function, unknown>();
+  const contextSnapshot: ContextMap = snapshotContext();
   const props = getProps(vnode) as AnyProps;
-  const handle: Handle<AnyProps> = {
+  const handle: Handle<AnyProps, unknown> = {
     id: nextComponentId(),
     props,
     signal: new AbortController().signal,
     context: {
-      set(context, value) {
-        contextValues.set(context as HandleContext<unknown>, value);
+      set(value) {
+        contextValues.set(component, value);
       },
-      get(context) {
-        return getContextValue(contextSnapshot, context);
+      get(provider) {
+        return getContextValue(contextSnapshot, provider);
       },
     },
     update() {

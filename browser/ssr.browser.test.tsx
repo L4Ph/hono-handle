@@ -1,7 +1,8 @@
 /** @jsxImportSource hono-handle */
 import { describe, expect, test } from "vitest";
-import { createHandleContext, hydrate, unmount } from "hono-handle";
+import { render, unmount } from "hono-handle";
 import type { Component } from "hono-handle";
+import type { Child } from "hono/jsx";
 import { renderToString } from "hono-handle/server";
 
 const flush = async (): Promise<void> => {
@@ -45,7 +46,7 @@ describe("server rendering and hydration", () => {
     const container = makeContainer();
     container.innerHTML = html;
     const button = container.querySelector("button") as HTMLButtonElement;
-    const root = hydrate(<App />, container);
+    const root = render(<App />, container);
 
     expect(container.querySelector("button")).toBe(button);
     expect(container.textContent).toBe("0fragment");
@@ -58,7 +59,12 @@ describe("server rendering and hydration", () => {
   });
 
   test("hydrates context and cleans up components", async () => {
-    const Theme = createHandleContext("light");
+    const Theme: Component<{ value: string; children?: Child }, string> = (handle) => {
+      return () => {
+        handle.context.set(handle.props.value);
+        return handle.props.children;
+      };
+    };
     let cleaned = 0;
     const Label: Component = (handle) => {
       handle.signal.addEventListener("abort", () => {
@@ -66,22 +72,19 @@ describe("server rendering and hydration", () => {
       });
       return () => <span>{handle.context.get(Theme)}</span>;
     };
-    const App: Component = (handle) => {
-      handle.context.set(Theme, "dark");
-      return () => (
-        <div>
-          <Label />
-        </div>
-      );
-    };
+    const App: Component = () => () => (
+      <Theme value="dark">
+        <Label />
+      </Theme>
+    );
 
     const html = renderToString(<App />);
-    expect(html).toBe("<div><span>dark</span></div>");
+    expect(html).toBe("<span>dark</span>");
 
     const container = makeContainer();
     container.innerHTML = html;
-    const root = hydrate(<App />, container);
-    expect(container.innerHTML).toBe("<div><span>dark</span></div>");
+    const root = render(<App />, container);
+    expect(container.innerHTML).toBe("<span>dark</span>");
     root.unmount();
     expect(cleaned).toBe(1);
     container.remove();
@@ -93,7 +96,7 @@ describe("server rendering and hydration", () => {
     };
     const container = makeContainer();
     container.innerHTML = renderToString(<App label="one" />);
-    const root = hydrate(<App label="one" />, container);
+    const root = render(<App label="one" />, container);
     expect(container.innerHTML).toBe('<p title="one">one</p>');
 
     root.render(<App label="two" />);

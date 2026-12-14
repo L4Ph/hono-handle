@@ -1,7 +1,8 @@
 /** @jsxImportSource hono-handle */
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createHandleContext, createRoot, render, unmount } from "hono-handle";
-import type { Handle, Root, Component } from "hono-handle";
+import { createRoot, render, unmount } from "hono-handle";
+import type { Component, Handle, Root } from "hono-handle";
+import type { Child } from "hono/jsx";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -192,20 +193,23 @@ describe("client edge cases", () => {
     expect(buttons()).toEqual(["c:0", "a:0", "b:0"]);
   });
 
-  test("context pops after a provider and a sibling sees the default", () => {
-    const Theme = createHandleContext("light");
-    const Label: Component = (handle: Handle<{}>) => {
-      return () => <span>{handle.context.get(Theme)}</span>;
+  test("context pops after a provider and a sibling sees no value", () => {
+    const Theme: Component<{ children?: Child }, string> = (handle) => {
+      return () => {
+        handle.context.set("dark");
+        return handle.props.children;
+      };
     };
-    const Provider: Component = (handle: Handle<{}>) => {
-      handle.context.set(Theme, "dark");
-      return () => <Label />;
+    const Label: Component = (handle) => {
+      return () => <span>{handle.context.get(Theme) ?? "light"}</span>;
     };
     const container = makeContainer();
     trackRoot(
       render(
         <div>
-          <Provider />
+          <Theme>
+            <Label />
+          </Theme>
           <Label />
         </div>,
         container,

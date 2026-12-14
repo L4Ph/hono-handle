@@ -9,26 +9,30 @@ import type { Child } from "hono/jsx";
 export type Task = (signal: AbortSignal) => void;
 
 /**
- * A context key created with `createHandleContext()`.
+ * The context value provided by a component type.
  */
-export interface HandleContext<T> {
-  readonly key: symbol;
-  readonly defaultValue: T;
-  readonly name: string;
-}
+export type ContextFrom<C> = C extends Component<any, infer Provided> ? Provided : never;
 
 /**
  * Read and write values in the handle context tree.
+ *
+ * Context is keyed by the provider component's identity.
  */
-export interface HandleContextAccessor {
-  set<T>(context: HandleContext<T>, value: T): void;
-  get<T>(context: HandleContext<T>): T;
+export interface ContextAccessor<C> {
+  /**
+   * Replace this component's provided context value.
+   */
+  set(values: C): void;
+  /**
+   * Read the nearest ancestor instance of the given provider component.
+   */
+  get<Provider extends Component<any, any>>(provider: Provider): ContextFrom<Provider> | undefined;
 }
 
 /**
  * The control surface passed to a component's setup function.
  */
-export interface Handle<P = {}> {
+export interface Handle<P = {}, C = {}> {
   /**
    * A stable id for this component instance.
    */
@@ -45,7 +49,7 @@ export interface Handle<P = {}> {
   /**
    * Read and write handle contexts.
    */
-  readonly context: HandleContextAccessor;
+  readonly context: ContextAccessor<C>;
   /**
    * Schedule a render. The promise resolves with a signal after the update
    * commits. The signal is aborted on the next render or when the component
@@ -69,7 +73,7 @@ export type RenderFunction = () => Child;
 /**
  * A component. Setup runs once per instance and returns the render function.
  */
-export type Component<P = {}> = (handle: Handle<P>) => RenderFunction;
+export type Component<P = {}, C = {}> = (handle: Handle<P, C>) => RenderFunction;
 
 /**
  * A mounted tree returned by `createRoot()`.
@@ -82,10 +86,4 @@ export interface Root {
 /**
  * Options for `createRoot()`.
  */
-export type RootOptions = {
-  /**
-   * Hydrate existing server-rendered markup instead of clearing the
-   * container on the first render.
-   */
-  hydrate?: boolean;
-};
+export type RootOptions = Record<string, never>;

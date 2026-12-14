@@ -1,10 +1,22 @@
 /** @jsxImportSource hono-handle */
-import { createHandleContext } from "hono-handle";
 import type { Component } from "hono-handle";
+import type { Child } from "hono/jsx";
 import { api } from "./api.js";
 import type { Shop, ShopInput } from "./api.js";
 
-const ToastContext = createHandleContext<(message: string) => void>(() => {});
+type Notify = (message: string) => void;
+
+type ToastProviderProps = {
+  notify: Notify;
+  children?: Child;
+};
+
+const ToastProvider: Component<ToastProviderProps, Notify> = (handle) => {
+  return () => {
+    handle.context.set(handle.props.notify);
+    return handle.props.children;
+  };
+};
 
 const inputValue = (event: Event): string => (event.target as HTMLInputElement).value;
 
@@ -28,7 +40,7 @@ type ShopCardProps = {
 const ShopCard: Component<ShopCardProps> = (handle) => {
   return () => {
     const { shop, selected } = handle.props;
-    const notify = handle.context.get(ToastContext);
+    const notify = handle.context.get(ToastProvider) ?? (() => {});
     const photo = shop.photos[0];
 
     return (
@@ -98,7 +110,7 @@ type ShopDetailProps = {
 const ShopDetail: Component<ShopDetailProps> = (handle) => {
   return () => {
     const shop = handle.props.shop;
-    const notify = handle.context.get(ToastContext);
+    const notify = handle.context.get(ToastProvider) ?? (() => {});
     const photo = shop.photos[0];
 
     return (
@@ -294,8 +306,6 @@ export const App: Component<AppProps> = (handle) => {
     handle.update();
   };
 
-  handle.context.set(ToastContext, notify);
-
   const load = async (): Promise<void> => {
     request?.abort();
     const controller = new AbortController();
@@ -467,133 +477,135 @@ export const App: Component<AppProps> = (handle) => {
     const prefectures = new Set(shops.map((shop) => shop.prefecture)).size;
 
     return (
-      <div class="app">
-        <header class="hero">
-          <div class="hero__copy">
-            <p class="eyebrow">hono-handle example</p>
-            <h1>
-              <span aria-hidden="true">🍜</span> Ramen CRUD
-            </h1>
-            <p class="lede">
-              Declarative UI, imperative updates. Browse shops from the Ramen API, then create,
-              edit, and delete your own.
-            </p>
-          </div>
-          <div class="hero__stats">
-            <div class="stat">
-              <strong>{shops.length}</strong>
-              <span>shops</span>
+      <ToastProvider notify={notify}>
+        <div class="app">
+          <header class="hero">
+            <div class="hero__copy">
+              <p class="eyebrow">hono-handle example</p>
+              <h1>
+                <span aria-hidden="true">🍜</span> Ramen CRUD
+              </h1>
+              <p class="lede">
+                Declarative UI, imperative updates. Browse shops from the Ramen API, then create,
+                edit, and delete your own.
+              </p>
             </div>
-            <div class="stat">
-              <strong>{prefectures}</strong>
-              <span>prefectures</span>
+            <div class="hero__stats">
+              <div class="stat">
+                <strong>{shops.length}</strong>
+                <span>shops</span>
+              </div>
+              <div class="stat">
+                <strong>{prefectures}</strong>
+                <span>prefectures</span>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <section class="toolbar">
-          <label class="search">
-            <span class="search__icon" aria-hidden="true">
-              ⌕
-            </span>
-            <input
-              type="search"
-              value={query}
-              placeholder="Search by name or prefecture"
-              onInput={(event) => onSearch(inputValue(event))}
-            />
-          </label>
-          <div class="toolbar__actions">
-            <button
-              type="button"
-              class="button button--primary"
-              onClick={openCreate}
-              disabled={busy}
-            >
-              + New shop
-            </button>
-            <button type="button" class="button" onClick={() => void reset()} disabled={busy}>
-              Reset data
-            </button>
-          </div>
-        </section>
-
-        {error && (
-          <div class="banner banner--error" role="alert">
-            {error}
-          </div>
-        )}
-
-        <main class="layout">
-          <section class="list" aria-busy={loading ? "true" : "false"}>
-            {loading && shops.length === 0 ? (
-              <div class="empty">
-                <span class="empty__emoji" aria-hidden="true">
-                  🍥
-                </span>
-                <p>Loading ramen…</p>
-              </div>
-            ) : shops.length === 0 ? (
-              <div class="empty">
-                <span class="empty__emoji" aria-hidden="true">
-                  🥢
-                </span>
-                <p>No shops match “{query}”.</p>
-              </div>
-            ) : (
-              shops.map((shop) => (
-                <ShopCard
-                  key={shop.id}
-                  shop={shop}
-                  selected={shop.id === selectedId}
-                  onSelect={select}
-                  onEdit={openEdit}
-                  onDelete={remove}
-                />
-              ))
-            )}
+          <section class="toolbar">
+            <label class="search">
+              <span class="search__icon" aria-hidden="true">
+                ⌕
+              </span>
+              <input
+                type="search"
+                value={query}
+                placeholder="Search by name or prefecture"
+                onInput={(event) => onSearch(inputValue(event))}
+              />
+            </label>
+            <div class="toolbar__actions">
+              <button
+                type="button"
+                class="button button--primary"
+                onClick={openCreate}
+                disabled={busy}
+              >
+                + New shop
+              </button>
+              <button type="button" class="button" onClick={() => void reset()} disabled={busy}>
+                Reset data
+              </button>
+            </div>
           </section>
 
-          <aside class="panel">
-            {formOpen ? (
-              <ShopForm
-                key={editing?.id ?? "new"}
-                shop={editing}
-                busy={busy}
-                onSave={save}
-                onCancel={closeForm}
-              />
-            ) : selected ? (
-              <ShopDetail shop={selected} onEdit={openEdit} onDelete={remove} />
-            ) : (
-              <div class="panel__empty">
-                <span class="panel__emoji" aria-hidden="true">
-                  🍜
-                </span>
-                <h2>Pick a shop</h2>
-                <p>Select a card to see its details, or create a new shop.</p>
-              </div>
-            )}
-          </aside>
-        </main>
+          {error && (
+            <div class="banner banner--error" role="alert">
+              {error}
+            </div>
+          )}
 
-        <footer class="footer">
-          <span>
-            Powered by{" "}
-            <a href="https://github.com/yusukebe/ramen-api" target="_blank" rel="noreferrer">
-              Ramen API
-            </a>
-            .
-          </span>
-          <span>Photos are CC/BY. Photo credits are shown on each card.</span>
-        </footer>
+          <main class="layout">
+            <section class="list" aria-busy={loading ? "true" : "false"}>
+              {loading && shops.length === 0 ? (
+                <div class="empty">
+                  <span class="empty__emoji" aria-hidden="true">
+                    🍥
+                  </span>
+                  <p>Loading ramen…</p>
+                </div>
+              ) : shops.length === 0 ? (
+                <div class="empty">
+                  <span class="empty__emoji" aria-hidden="true">
+                    🥢
+                  </span>
+                  <p>No shops match “{query}”.</p>
+                </div>
+              ) : (
+                shops.map((shop) => (
+                  <ShopCard
+                    key={shop.id}
+                    shop={shop}
+                    selected={shop.id === selectedId}
+                    onSelect={select}
+                    onEdit={openEdit}
+                    onDelete={remove}
+                  />
+                ))
+              )}
+            </section>
 
-        {toast && (
-          <div class="toast" role="status">
-            {toast}
-          </div>
-        )}
-      </div>
+            <aside class="panel">
+              {formOpen ? (
+                <ShopForm
+                  key={editing?.id ?? "new"}
+                  shop={editing}
+                  busy={busy}
+                  onSave={save}
+                  onCancel={closeForm}
+                />
+              ) : selected ? (
+                <ShopDetail shop={selected} onEdit={openEdit} onDelete={remove} />
+              ) : (
+                <div class="panel__empty">
+                  <span class="panel__emoji" aria-hidden="true">
+                    🍜
+                  </span>
+                  <h2>Pick a shop</h2>
+                  <p>Select a card to see its details, or create a new shop.</p>
+                </div>
+              )}
+            </aside>
+          </main>
+
+          <footer class="footer">
+            <span>
+              Powered by{" "}
+              <a href="https://github.com/yusukebe/ramen-api" target="_blank" rel="noreferrer">
+                Ramen API
+              </a>
+              .
+            </span>
+            <span>Photos are CC/BY. Photo credits are shown on each card.</span>
+          </footer>
+
+          {toast && (
+            <div class="toast" role="status">
+              {toast}
+            </div>
+          )}
+        </div>
+      </ToastProvider>
     );
   };
 };

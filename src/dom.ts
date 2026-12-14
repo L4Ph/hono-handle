@@ -1,6 +1,6 @@
 import type { Child } from "hono/jsx";
 import { getContextValue, popContext, pushContext, snapshotContext } from "./internal/context.js";
-import type { HandleContextMap } from "./internal/context.js";
+import type { ContextMap } from "./internal/context.js";
 import { nextComponentId } from "./internal/ids.js";
 import { valueToString } from "./internal/value.js";
 import {
@@ -14,7 +14,7 @@ import {
   isVNode,
 } from "./internal/vnode.js";
 import type { VNodeObject } from "./internal/vnode.js";
-import type { Component, Handle, HandleContext, Root, RootOptions, Task } from "./types.js";
+import type { Component, Handle, Root, RootOptions, Task } from "./types.js";
 
 type AnyProps = Record<string, unknown>;
 type Container = HTMLElement | DocumentFragment;
@@ -32,8 +32,8 @@ type ComponentInstance = {
   pendingTasks: Task[];
   currentTasks: Task[];
   pendingUpdates: Array<(signal: AbortSignal) => void>;
-  contextValues: Map<HandleContext<unknown>, unknown>;
-  contextSnapshot: HandleContextMap;
+  contextValues: Map<Function, unknown>;
+  contextSnapshot: ContextMap;
   mount?: ComponentMount;
 };
 
@@ -509,8 +509,8 @@ const createElementMount = (
 };
 
 const createComponentInstance = (vnode: VNodeObject, tag: Function): ComponentInstance => {
-  const component = tag as Component<AnyProps>;
-  const contextValues = new Map<HandleContext<unknown>, unknown>();
+  const component = tag as Component<AnyProps, unknown>;
+  const contextValues = new Map<Function, unknown>();
   const connected = new AbortController();
   const updateController = new AbortController();
   const props = getProps(vnode) as AnyProps;
@@ -518,7 +518,7 @@ const createComponentInstance = (vnode: VNodeObject, tag: Function): ComponentIn
   const instance = {
     tag,
     component,
-    handle: undefined as unknown as Handle<AnyProps>,
+    handle: undefined as unknown as Handle<AnyProps, unknown>,
     render: undefined as unknown as () => Child,
     phase: "setup",
     committed: false,
@@ -560,18 +560,18 @@ const createComponentInstance = (vnode: VNodeObject, tag: Function): ComponentIn
     });
   };
 
-  const handle: Handle<AnyProps> = {
+  const handle: Handle<AnyProps, unknown> = {
     id: nextComponentId(),
     props,
     get signal() {
       return connected.signal;
     },
     context: {
-      set(context, value) {
-        contextValues.set(context as HandleContext<unknown>, value);
+      set(value) {
+        contextValues.set(component, value);
       },
-      get(context) {
-        return getContextValue(instance.contextSnapshot, context);
+      get(provider) {
+        return getContextValue(instance.contextSnapshot, provider);
       },
     },
     update() {
@@ -1083,20 +1083,16 @@ const hydrateVNode = (vnode: VNode, parent: Node, cursor: HydrationCursor): Moun
 const roots = new WeakMap<Container, Root>();
 
 const createRootInternal = (container: Container, options?: RootOptions): Root => {
-  const hydrate = options?.hydrate === true;
-  const unknownOptions = options ? Object.keys(options).filter((key) => key !== "hydrate") : [];
-  if (unknownOptions.length > 0) {
+  if (options && Object.keys(options).length > 0) {
     console.warn("hono-handle createRoot options are not supported");
   }
   let tree: Mount | undefined;
-  let shouldHydrate = hydrate;
 
   const root: Root = {
     render(children: Child) {
       if (tree) {
         tree = patchMount(tree, children);
-      } else if (shouldHydrate) {
-        shouldHydrate = false;
+      } else {
         const cursor: HydrationCursor = { node: container.firstChild };
         tree = hydrateVNode(children, container, cursor);
         while (cursor.node) {
@@ -1105,9 +1101,6 @@ const createRootInternal = (container: Container, options?: RootOptions): Root =
           current.parentNode?.removeChild(current);
           cursor.node = next;
         }
-      } else {
-        container.replaceChildren();
-        tree = mountVNode(children, container, null);
       }
     },
     unmount() {
@@ -1125,15 +1118,15 @@ const createRootInternal = (container: Container, options?: RootOptions): Root =
 
 /**
  * Create a root that can render a tree repeatedly while preserving
- * component instances.
+ * component instances. The first render hydrates existing markup.
  */
 export const createRoot = (container: Container, options?: RootOptions): Root =>
   createRootInternal(container, options);
 
 /**
  * Mount a tree, or update the tree previously rendered into the container.
- *
- * Repeated calls reuse the same root and component instances.
+ * The first render hydrates existing markup; repeated calls reuse the same
+ * root and component instances.
  */
 export const render = (children: Child, container: Container): Root => {
   let root = roots.get(container);
@@ -1143,23 +1136,6 @@ export const render = (children: Child, container: Container): Root => {
   root.render(children);
   return root;
 };
-
-/**
- * Hydrate server-rendered markup. The existing DOM nodes are reused.
- */
-export const hydrateRoot = (children: Child, container: Container): Root => {
-  let root = roots.get(container);
-  if (!root) {
-    root = createRootInternal(container, { hydrate: true });
-  }
-  root.render(children);
-  return root;
-};
-
-/**
- * Hydrate server-rendered markup. Alias for `hydrateRoot(children, container)`.
- */
-export const hydrate = hydrateRoot;
 
 /**
  * Unmount a tree rendered into the container.

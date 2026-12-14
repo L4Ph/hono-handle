@@ -20,10 +20,12 @@ app.get("/", (c) =>
 );
 
 // client.tsx
-import { hydrate } from "hono-handle";
+import { createRoot } from "hono-handle";
 import { App } from "./app.js";
 
-hydrate(<App />, document.getElementById("app")!);
+const container = document.getElementById("app")!;
+const root = createRoot(container);
+root.render(<App />);
 ```
 
 `hono-handle` does not use `hono/jsx/dom` or hooks. It has its own renderer and hydration runtime for Hono JSX nodes.
@@ -74,17 +76,27 @@ Throws while rendering or before the initial commit. During setup it warns; the 
 
 ## Context
 
-```tsx
-import { createHandleContext } from "hono-handle";
+Context is keyed by the provider component's identity, like Remix 3.
 
-const Theme = createHandleContext("light");
+```tsx
+import type { Child } from "hono/jsx";
+
+type ThemeValue = "light" | "dark";
+type ThemeProps = { value: ThemeValue; children?: Child };
+
+const Theme: Component<ThemeProps, ThemeValue> = (handle) => {
+  return () => {
+    handle.context.set(handle.props.value);
+    return handle.props.children;
+  };
+};
 
 const Label: Component = (handle) => {
-  return () => <span>{handle.context.get(Theme)}</span>;
+  return () => <span>{handle.context.get(Theme) ?? "light"}</span>;
 };
 ```
 
-Provide with `handle.context.set(Theme, value)`. The nearest provider wins; without one, `get()` returns the default. `set()` does not schedule a render—call `handle.update()` when descendants should see the new value.
+`handle.context.set(value)` sets the provider's value. `handle.context.get(Theme)` reads the nearest ancestor `Theme` instance; without one it returns `undefined`. `set()` does not schedule a render—call `handle.update()` when descendants should see the new value.
 
 ## Queued tasks
 
@@ -108,7 +120,7 @@ root.unmount();
 unmount(container); // unmount a root created by render()
 ```
 
-`render()` caches one root per container and clears the container on the first render. `createRoot()` returns a `Root` with `render()` and `unmount()`.
+`render()` caches one root per container. The first `createRoot().render()` hydrates existing server markup, or mounts into an empty container. `createRoot()` returns a `Root` with `render()` and `unmount()`.
 
 ## Server rendering and hydration
 
@@ -118,11 +130,12 @@ import { renderToString } from "hono-handle/server";
 const html = renderToString(<App />);
 
 // client
-import { hydrate } from "hono-handle";
-hydrate(<App />, document.getElementById("app")!);
+import { createRoot } from "hono-handle";
+const root = createRoot(document.getElementById("app")!);
+root.render(<App />);
 ```
 
-`renderToString()` renders setup components once and emits hydration markers. `handle.update()` throws and `handle.queueTask()` is a no-op during server rendering. `hydrate()` reuses the server markup, attaches listeners, and restores component state without recreating the DOM.
+`renderToString()` renders setup components once and emits hydration markers. `handle.update()` throws and `handle.queueTask()` is a no-op during server rendering. The first `createRoot().render()` hydrates existing server markup, attaches listeners, and restores component state without recreating the DOM.
 
 ## Client-only islands
 
@@ -134,7 +147,7 @@ const root = render(<Widget />, container);
 root.unmount();
 ```
 
-This is an escape hatch for widgets and client-only screens. The default application shape is SSR + `hydrate()`.
+This is an escape hatch for widgets and client-only screens. The default application shape is SSR + `createRoot().render()`.
 
 ## Limits
 

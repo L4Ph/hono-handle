@@ -1,7 +1,8 @@
 import type { Component, Handle } from "../src/index.js";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { jsx } from "../src/jsx-runtime.js";
-import { createHandleContext, createRoot, render, unmount } from "../src/index.js";
+import type { Child } from "hono/jsx";
+import { createRoot, render, unmount } from "../src/index.js";
 
 const flush = async (turns = 4): Promise<void> => {
   for (let i = 0; i < turns; i++) {
@@ -309,11 +310,11 @@ oracleProperty<ContextHistory, { snapshots: string[] }>({
   id: "handle-context",
   law: {
     statement:
-      "For every handle-context tree, a consumer reads the nearest provider's value or the context default; setting a value does not re-render descendants by itself, and the next update makes the set value visible.",
+      "For every provider-identity context tree, a consumer reads the nearest provider's value or its fallback; setting a value does not re-render descendants by itself, and the next update makes the set value visible.",
     authority:
-      "README: handle.context.set() does not schedule a render; call handle.update() when descendants should render with the new value; the nearest provider wins.",
+      "README: handle.context.set() sets the provider's value; handle.context.get(Provider) reads the nearest ancestor; set() does not schedule a render.",
     limits:
-      "This property covers object-keyed contexts, one provider chain, and synchronous reads. It does not cover event-handler reads or async component boundaries.",
+      "This property covers provider-identity contexts, one provider chain, and synchronous reads. It does not cover event-handler reads or async component boundaries.",
   },
   histories: { enumerated: contextHistories },
   label: (history) => history.name,
@@ -337,27 +338,24 @@ oracleProperty<ContextHistory, { snapshots: string[] }>({
   },
   driver: (history, observe) =>
     guardDriver(observe, async () => {
-      const Theme = createHandleContext("light", "Theme");
-      const Label: Component = (handle: Handle<{}>) => {
-        return () => jsx("span", { children: handle.context.get(Theme) });
+      const Label: Component = (handle) => {
+        return () => jsx("span", { children: handle.context.get(Theme) ?? "light" });
       };
       let setValue: ((value: string) => void) | undefined;
       let refresh: (() => void) | undefined;
-      const Provider: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
-        handle.context.set(Theme, handle.props.value);
-        setValue = (value) => handle.context.set(Theme, value);
+      const Theme: Component<{ value: string; children?: Child }, string> = (handle) => {
+        let value = handle.props.value;
+        setValue = (next) => {
+          value = next;
+          handle.context.set(next);
+        };
         refresh = () => {
           handle.update();
         };
-        return () => jsx(Label, {});
-      };
-      const Inner: Component = (handle: Handle<{}>) => {
-        handle.context.set(Theme, "inner");
-        return () => jsx(Label, {});
-      };
-      const Outer: Component = (handle: Handle<{}>) => {
-        handle.context.set(Theme, "outer");
-        return () => jsx(Inner, {});
+        return () => {
+          handle.context.set(value);
+          return handle.props.children;
+        };
       };
 
       const container = document.createElement("div");
@@ -365,12 +363,21 @@ oracleProperty<ContextHistory, { snapshots: string[] }>({
         history.tree === "default"
           ? jsx(Label, {})
           : history.tree === "nested"
-            ? jsx(Outer, {})
+            ? jsx(Theme, {
+                value: "outer",
+                children: jsx(Theme, {
+                  value: "inner",
+                  children: jsx(Label, {}),
+                }),
+              })
             : history.tree === "siblings"
               ? jsx("div", {
-                  children: [jsx(Provider, { value: history.initial }), jsx(Label, {})],
+                  children: [
+                    jsx(Theme, { value: history.initial, children: jsx(Label, {}) }),
+                    jsx(Label, {}),
+                  ],
                 })
-              : jsx(Provider, { value: history.initial });
+              : jsx(Theme, { value: history.initial, children: jsx(Label, {}) });
       render(tree, container);
       await flush();
 
@@ -413,70 +420,7 @@ oracleProperty<ContextHistory, { snapshots: string[] }>({
         ),
     },
   ],
-  owns: ["src/context.ts", "src/internal/context.ts", "src/dom.ts"],
-});
-
-type ContextKeyHistory = {
-  name: string;
-};
-
-oracleProperty<ContextKeyHistory, Record<string, unknown>>({
-  id: "handle-context-key",
-  law: {
-    statement:
-      "For every createHandleContext() call, the context exposes its default value and debug name, its key is a symbol named by the debug name, and two calls create different keys.",
-    authority:
-      "README: createHandleContext(defaultValue, name?) creates a context key for handle.context.",
-    limits:
-      "This property covers the constructor's metadata. It does not cover provider lookup; handle-context owns that.",
-  },
-  histories: { enumerated: [{ name: "metadata" }] },
-  label: (history) => history.name,
-  model: () => ({
-    defaultValue: "light",
-    name: "Theme",
-    keyType: "symbol",
-    keyDescription: "Theme",
-    distinct: true,
-  }),
-  driver: (_history, observe) =>
-    guardDriver(observe, async () => {
-      const first = createHandleContext("light", "Theme");
-      const second = createHandleContext("light", "Theme");
-      observe("result", {
-        defaultValue: first.defaultValue,
-        name: first.name,
-        keyType: typeof first.key,
-        keyDescription: typeof first.key === "symbol" ? first.key.description : undefined,
-        distinct: first.key !== second.key,
-      });
-    }),
-  check: (_history, observations, expected) => {
-    const observation = (checkpoint: string) =>
-      observations.find((item) => item.checkpoint === checkpoint)?.value;
-    return (
-      differs("crash", "handle-context-key", observation("crash"), undefined) ??
-      differs("result", "handle-context-key", observation("result"), expected) ??
-      pass
-    );
-  },
-  calibrations: [
-    {
-      name: "wrong context name",
-      law: "handle-context-key",
-      history: { enumerated: "metadata" },
-      corrupt: (trace) =>
-        trace.map((observation) =>
-          observation.checkpoint === "result"
-            ? {
-                ...observation,
-                value: { ...(observation.value as object), name: "wrong" },
-              }
-            : observation,
-        ),
-    },
-  ],
-  owns: ["src/context.ts"],
+  owns: ["src/internal/context.ts", "src/dom.ts"],
 });
 
 type KeyedAction = { kind: "click"; id: string } | { kind: "order"; ids: string[] };
