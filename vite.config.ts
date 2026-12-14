@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    entry: ["src/index.ts", "src/server.ts"],
+    entry: ["src/index.ts"],
     deps: {
       // tsdown <0.23 compatibility: resolve external dependency subpaths.
       // Remove to preserve subpath imports as written (the new default).
@@ -11,10 +11,6 @@ export default defineConfig({
     },
     dts: true,
     exports: true,
-  },
-  test: {
-    environment: "node",
-    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
   },
   lint: {
     options: {

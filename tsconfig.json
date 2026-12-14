@@ -22,5 +22,5 @@
       "hono-handle": ["./src/index.ts"]
     }
   },
-  "include": ["src", "tests", "browser", "vite.config.ts", "vitest.browser.config.ts"]
+  "include": ["src", "browser", "vite.config.ts", "vitest.browser.config.ts"]
 }
