@@ -1471,7 +1471,10 @@ type DomCaseKind =
   | "plain"
   | "conditional"
   | "replacement"
-  | "label";
+  | "label"
+  | "attribute-removal"
+  | "innerHTML-switch"
+  | "kind-transitions";
 
 type DomCase = { name: string; kind: DomCaseKind };
 
@@ -1486,6 +1489,9 @@ const domCases: DomCase[] = [
   { name: "conditional children", kind: "conditional" },
   { name: "root replacement", kind: "replacement" },
   { name: "label for attribute", kind: "label" },
+  { name: "attribute removal", kind: "attribute-removal" },
+  { name: "innerHTML cleans up components", kind: "innerHTML-switch" },
+  { name: "node kind transitions", kind: "kind-transitions" },
 ];
 
 const elementSnapshot = (container: Element, selector = "*"): unknown => {
@@ -1586,6 +1592,13 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
               placeholder: null,
               type: null,
             },
+            {
+              value: "",
+              checked: false,
+              disabled: false,
+              placeholder: null,
+              type: null,
+            },
           ],
         };
       case "style":
@@ -1645,7 +1658,75 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
         };
       case "label":
         return {
-          snapshots: ["x", "y"],
+          snapshots: ["x", "y", null],
+        };
+      case "attribute-removal":
+        return {
+          snapshots: [
+            {
+              tag: "DIV",
+              text: "one",
+              id: "x",
+              className: "a",
+              title: "t",
+              dataX: "1",
+              dataY: null,
+              ariaLabel: "a",
+              for: null,
+              childTags: ["SPAN"],
+              style: "color:red",
+            },
+            {
+              tag: "DIV",
+              text: "two",
+              id: "x",
+              className: null,
+              title: null,
+              dataX: null,
+              dataY: null,
+              ariaLabel: null,
+              for: null,
+              childTags: ["SPAN"],
+              style: null,
+            },
+            {
+              tag: "DIV",
+              text: "text",
+              id: "x",
+              className: null,
+              title: null,
+              dataX: null,
+              dataY: null,
+              ariaLabel: null,
+              for: null,
+              childTags: [],
+              style: null,
+            },
+          ],
+        };
+      case "innerHTML-switch":
+        return {
+          snapshots: [
+            { html: "<span>child</span>", text: "child", aborted: false },
+            { html: "<b>x</b>", text: "x", aborted: true },
+            { html: "<b>x</b>", text: "x", aborted: true },
+            { html: "<span>again</span>", text: "again", aborted: true },
+          ],
+        };
+      case "kind-transitions":
+        return {
+          snapshots: [
+            { tag: "P", text: "text" },
+            { tag: "SECTION", text: "a" },
+            { tag: "B", text: "btext123" },
+            { tag: "P", text: "plain" },
+            { tag: "I", text: "setup" },
+            { tag: null, text: "" },
+            { tag: "ARTICLE", text: "article" },
+            { tag: "SPAN", text: "setup-b" },
+            { tag: "ARTICLE", text: "article2" },
+            { tag: "ARTICLE", text: "article3" },
+          ],
         };
     }
   },
@@ -1716,6 +1797,14 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
           type: input().getAttribute("type"),
         });
         await renderStep(jsx("input", { value: 2 }));
+        snapshots.push({
+          value: input().value,
+          checked: input().checked,
+          disabled: input().disabled,
+          placeholder: input().getAttribute("placeholder"),
+          type: input().getAttribute("type"),
+        });
+        await renderStep(jsx("input", {}));
         snapshots.push({
           value: input().value,
           checked: input().checked,
@@ -1874,11 +1963,112 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
         });
         await renderStep(null);
         snapshots.push({ text: container.textContent ?? "" });
+      } else if (history.kind === "attribute-removal") {
+        await renderStep(
+          jsx("div", {
+            id: "x",
+            className: "a",
+            title: "t",
+            style: { color: "red" },
+            "data-x": "1",
+            "aria-label": "a",
+            children: jsx("span", { children: "one" }),
+          }),
+        );
+        snapshots.push({
+          ...(elementSnapshot(container, "div") as object),
+          style: container.firstElementChild?.getAttribute("style"),
+        });
+        await renderStep(
+          jsx("div", {
+            id: "x",
+            className: null,
+            title: null,
+            style: "",
+            "data-x": null,
+            "aria-label": null,
+            children: jsx("span", { children: "two" }),
+          }),
+        );
+        snapshots.push({
+          ...(elementSnapshot(container, "div") as object),
+          style: container.firstElementChild?.getAttribute("style"),
+        });
+        await renderStep(jsx("div", { id: "x", children: "text" }));
+        snapshots.push({
+          ...(elementSnapshot(container, "div") as object),
+          style: container.firstElementChild?.getAttribute("style"),
+        });
+      } else if (history.kind === "innerHTML-switch") {
+        let childSignal: AbortSignal | undefined;
+        const Child = setup((handle) => {
+          childSignal = handle.signal;
+          return () => jsx("span", { children: "child" });
+        });
+        await renderStep(jsx("div", { children: jsx(Child, {}) }));
+        let el = container.firstElementChild as HTMLElement;
+        snapshots.push({
+          html: el.innerHTML,
+          text: el.textContent ?? "",
+          aborted: childSignal?.aborted ?? false,
+        });
+        await renderStep(jsx("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }));
+        el = container.firstElementChild as HTMLElement;
+        snapshots.push({
+          html: el.innerHTML,
+          text: el.textContent ?? "",
+          aborted: childSignal?.aborted ?? false,
+        });
+        await renderStep(jsx("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }));
+        el = container.firstElementChild as HTMLElement;
+        snapshots.push({
+          html: el.innerHTML,
+          text: el.textContent ?? "",
+          aborted: childSignal?.aborted ?? false,
+        });
+        await renderStep(jsx("div", { children: jsx("span", { children: "again" }) }));
+        el = container.firstElementChild as HTMLElement;
+        snapshots.push({
+          html: el.innerHTML,
+          text: el.textContent ?? "",
+          aborted: childSignal?.aborted ?? false,
+        });
+      } else if (history.kind === "kind-transitions") {
+        const snapshot = () => ({
+          tag: container.firstElementChild?.tagName ?? null,
+          text: container.textContent ?? "",
+        });
+        const Plain = (props: { text: string }) => jsx("p", { children: props.text });
+        const SetupA = setup(() => () => jsx("i", { children: "setup" }));
+        const SetupB = setup(() => () => jsx("span", { children: "setup-b" }));
+
+        await renderStep(jsx("p", { children: "text" }));
+        snapshots.push(snapshot());
+        await renderStep(jsx("section", { children: jsx("span", { children: "a" }) }));
+        snapshots.push(snapshot());
+        await renderStep([jsx("b", { children: "b" }), "text", jsx("i", { children: 123 })]);
+        snapshots.push(snapshot());
+        await renderStep(jsx(Plain, { text: "plain" }));
+        snapshots.push(snapshot());
+        await renderStep(jsx(SetupA, {}));
+        snapshots.push(snapshot());
+        await renderStep(null);
+        snapshots.push(snapshot());
+        await renderStep(jsx("article", { children: "article" }));
+        snapshots.push(snapshot());
+        await renderStep(jsx(SetupB, {}));
+        snapshots.push(snapshot());
+        await renderStep(jsx("article", { children: "article2" }));
+        snapshots.push(snapshot());
+        await renderStep(jsx("article", { key: "x", children: "article3" }));
+        snapshots.push(snapshot());
       } else {
         await renderStep(jsx("label", { htmlFor: "x", children: "Name" }));
-        snapshots.push(container.querySelector("label")?.htmlFor);
+        snapshots.push(container.querySelector("label")?.getAttribute("for"));
         await renderStep(jsx("label", { for: "y", children: "Name" }));
-        snapshots.push(container.querySelector("label")?.htmlFor);
+        snapshots.push(container.querySelector("label")?.getAttribute("for"));
+        await renderStep(jsx("label", { children: "Name" }));
+        snapshots.push(container.querySelector("label")?.getAttribute("for"));
       }
 
       observe("snapshots", snapshots);

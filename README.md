@@ -277,6 +277,22 @@ Unmounts a tree rendered into the container.
 - `handle.update()` is component-level. It re-renders the component and reconciles its children; it is not fine-grained like signals.
 - Fragment and array children use comment anchors internally. A component that returns a single element adds no extra nodes.
 
+## Verification
+
+```sh
+npm run test:run        # unit tests
+npm run test:oracles    # oracle tests
+```
+
+Current oracle results:
+
+- `src/setup.ts`, `src/context.ts`, `src/internal/context.ts`: **0 gaps**.
+- `examples/ramen/server/store.ts`: **0 gaps** (68 of 68 mutants killed).
+- `src/dom.ts`: 194 gaps remain of 683 mutants (the public update, context, keyed, task, attribute, event, ref, root, and error laws pass; the remaining gaps are mostly unreached defensive branches and equivalent mutants).
+- `src/server.ts` and `src/internal/value.ts`: 53 gaps remain of 242 mutants (mostly value and attribute edge branches).
+
+The example store is also covered by `oracles/ramen-store.oracle.test.ts`. Closing the remaining renderer gaps is the next verification step.
+
 ## Development
 
 ```sh
