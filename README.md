@@ -4,26 +4,26 @@
 
 A small, hook-free component runtime for Hono JSX with server rendering and hydration. State lives in a closure, the render function runs on update, and you call `handle.update()` when the UI should change.
 
+SSR is the default. Hono serves the initial HTML; the browser hydrates it.
+
 ```tsx
-import { render } from "hono-handle";
-import type { Component } from "hono-handle";
+// server.tsx
+import { Hono } from "hono";
+import { renderToString } from "hono-handle/server";
+import { App } from "./app.js";
 
-const Counter: Component<{ step: number }> = (handle) => {
-  let count = 0;
-  return () => (
-    <button
-      onClick={() => {
-        count += handle.props.step;
-        handle.update();
-      }}
-    >
-      {count}
-    </button>
-  );
-};
+const app = new Hono();
+app.get("/", (c) =>
+  c.html(`<!doctype html>
+    <div id="app">${renderToString(<App />)}</div>
+    <script type="module" src="/client.tsx"></script>`),
+);
 
-const root = render(<Counter step={1} />, document.getElementById("app")!);
-root.unmount();
+// client.tsx
+import { hydrate } from "hono-handle";
+import { App } from "./app.js";
+
+hydrate(<App />, document.getElementById("app")!);
 ```
 
 `hono-handle` does not use `hono/jsx/dom` or hooks. It has its own renderer and hydration runtime for Hono JSX nodes.
@@ -123,6 +123,18 @@ hydrate(<App />, document.getElementById("app")!);
 ```
 
 `renderToString()` renders setup components once and emits hydration markers. `handle.update()` throws and `handle.queueTask()` is a no-op during server rendering. `hydrate()` reuses the server markup, attaches listeners, and restores component state without recreating the DOM.
+
+## Client-only islands
+
+If you are mounting into an empty container instead of hydrating server markup, use `render()` or `createRoot()`.
+
+```tsx
+import { render } from "hono-handle";
+const root = render(<Widget />, container);
+root.unmount();
+```
+
+This is an escape hatch for widgets and client-only screens. The default application shape is SSR + `hydrate()`.
 
 ## Limits
 
