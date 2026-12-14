@@ -17,10 +17,7 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx",
-    "paths": {
-      "hono-handle": ["./src/index.ts"]
-    }
+    "jsxImportSource": "hono/jsx"
   },
   "include": ["src", "browser", "vite.config.ts", "vitest.browser.config.ts"]
 }

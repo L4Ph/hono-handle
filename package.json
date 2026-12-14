@@ -33,14 +33,17 @@
     "test": "vitest run --config vitest.browser.config.ts",
     "check": "vp check",
     "prepublishOnly": "vp run build",
-    "example:ramen": "npm --workspace hono-handle-example-ramen run dev",
-    "example:ramen:build": "npm --workspace hono-handle-example-ramen run build",
-    "example:ramen:check": "npm --workspace hono-handle-example-ramen run typecheck",
+    "example:ramen": "npm run build && npm --workspace hono-handle-example-ramen run dev",
+    "example:ramen:build": "npm run build && npm --workspace hono-handle-example-ramen run build",
+    "example:ramen:check": "npm run build && npm --workspace hono-handle-example-ramen run typecheck",
     "example:ramen:start": "npm --workspace hono-handle-example-ramen run start",
     "test:oracles": "vitest run --config vitest.oracle.config.ts",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:all": "npm run test:browser && npm run test:oracles",
-    "test:browser:watch": "vitest --config vitest.browser.config.ts"
+    "test:browser:watch": "vitest --config vitest.browser.config.ts",
+    "pretest": "npm run build",
+    "pretest:browser": "npm run build",
+    "pretest:browser:watch": "npm run build"
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.7",

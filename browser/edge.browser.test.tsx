@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createHandleContext, createRoot, render, setup, unmount } from "../src/index.ts";
-import type { Handle, Root } from "../src/index.ts";
+import { createHandleContext, createRoot, render, setup, unmount } from "hono-handle";
+import type { Handle, Root } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));

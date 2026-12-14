@@ -9,11 +9,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
     "skipLibCheck": true,
-    "types": ["node", "vite/client"],
-    "paths": {
-      "hono-handle": ["../../src/index.ts"],
-      "hono-handle/server": ["../../src/server.ts"]
-    }
+    "types": ["node", "vite/client"]
   },
   "include": ["src", "server", "vite.config.ts"]
 }

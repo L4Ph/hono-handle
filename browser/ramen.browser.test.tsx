@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { render } from "../src/index.ts";
+import { render } from "hono-handle";
 import { App } from "../examples/ramen/src/app.tsx";
 import type { Shop } from "../examples/ramen/src/api.ts";
 
