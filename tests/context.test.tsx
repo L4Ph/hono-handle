@@ -78,7 +78,7 @@ describe("handle.context", () => {
         <button
           onClick={() => {
             count++;
-            void handle.update();
+            handle.update();
           }}
         >
           {count}
@@ -89,7 +89,7 @@ describe("handle.context", () => {
     const Provider = setup((handle) => {
       provide = () => {
         handle.context.set(Theme, "dark");
-        void handle.update();
+        handle.update();
       };
       return () => <Child />;
     });
@@ -116,7 +116,7 @@ describe("handle.context", () => {
     const Provider = setup<{ value: string }>((handle) => {
       handle.context.set(Theme, handle.props.value);
       refresh = () => {
-        void handle.update();
+        handle.update();
       };
       return () => (
         <button

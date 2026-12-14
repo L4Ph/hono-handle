@@ -1,6 +1,5 @@
 /** @jsxImportSource hono/jsx */
 import { describe, expect, test } from "vite-plus/test";
-import { flushSync } from "hono/jsx/dom";
 import { render, setup } from "../src/index.ts";
 
 const flush = async (): Promise<void> => {
@@ -63,26 +62,30 @@ describe("handle.queueTask", () => {
     expect(signals[1].aborted).toBe(false);
   });
 
-  test("does not flush a later render's tasks with an older signal", async () => {
-    const events: string[] = [];
+  test("keeps each render's task signal for the render that queued it", async () => {
+    const runs: Array<{ value: number; aborted: boolean; signal: AbortSignal }> = [];
     const App = setup<{ value: number }>((handle) => {
       return () => {
         const value = handle.props.value;
         handle.queueTask((signal) => {
-          events.push(`${value}:${signal.aborted}`);
+          runs.push({ value, aborted: signal.aborted, signal });
         });
         return <p>{value}</p>;
       };
     });
     const container = document.createElement("div");
     const root = render(<App value={0} />, container);
-
-    flushSync(() => {
-      root.render(<App value={1} />);
-    });
     await flush();
 
-    expect(events).toEqual(["0:true", "1:false"]);
+    root.render(<App value={1} />);
+    await flush();
+
+    expect(runs).toHaveLength(2);
+    expect(runs[0].value).toBe(0);
+    expect(runs[0].aborted).toBe(false);
+    expect(runs[0].signal.aborted).toBe(true);
+    expect(runs[1].value).toBe(1);
+    expect(runs[1].aborted).toBe(false);
   });
 
   test("runs tasks queued from event handlers after the next commit", async () => {
@@ -95,7 +98,7 @@ describe("handle.queueTask", () => {
             handle.queueTask(() => {
               taskHtml = container.innerHTML;
             });
-            void handle.update();
+            handle.update();
           }}
         >
           click

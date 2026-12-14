@@ -47,13 +47,18 @@ export interface Handle<P = {}> {
    */
   readonly context: HandleContextAccessor;
   /**
-   * Schedule a render. The returned promise resolves with a signal after
-   * the update commits. The signal is aborted on the next render or when
-   * the component is removed.
+   * Schedule a render.
    *
    * Throws during server rendering and while the component is rendering.
    */
-  update(): Promise<AbortSignal>;
+  update(): void;
+  /**
+   * Schedule a render and resolve after it commits. The signal is aborted
+   * on the next render or when the component is removed.
+   *
+   * Throws during server rendering and while the component is rendering.
+   */
+  updateAsync(): Promise<AbortSignal>;
   /**
    * Run a task after the next commit. The task receives a signal aborted
    * on the next render or when the component is removed.
@@ -70,3 +75,16 @@ export type SetupFunction<P = {}> = (handle: Handle<P>) => () => Child;
  * A component created by `setup()`.
  */
 export type SetupComponent<P = {}> = FC<P>;
+
+/**
+ * A mounted tree returned by `createRoot()`.
+ */
+export interface Root {
+  render(children: Child): void;
+  unmount(): void;
+}
+
+/**
+ * Options for `createRoot()`.
+ */
+export type RootOptions = Record<string, never>;

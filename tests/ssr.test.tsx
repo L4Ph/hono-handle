@@ -15,7 +15,7 @@ describe("server rendering", () => {
 
   test("throws when update() is called during setup", () => {
     const App = setup((handle) => {
-      void handle.update();
+      handle.update();
       return () => <p>never</p>;
     });
 
@@ -25,7 +25,7 @@ describe("server rendering", () => {
   test("throws when update() is called during render", () => {
     const App = setup((handle) => {
       return () => {
-        void handle.update();
+        handle.update();
         return <p>never</p>;
       };
     });

@@ -23,7 +23,7 @@ describe("setup components", () => {
         <button
           onClick={() => {
             count += handle.props.step;
-            void handle.update();
+            handle.update();
           }}
         >
           {count}
@@ -74,7 +74,7 @@ describe("setup components", () => {
       return () => (
         <button
           onClick={() => {
-            void handle.update().then((signal) => signals.push(signal));
+            void handle.updateAsync().then((signal) => signals.push(signal));
           }}
         >
           0
@@ -100,7 +100,7 @@ describe("setup components", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let update: Promise<AbortSignal> | undefined;
     const App = setup((handle) => {
-      update = handle.update();
+      update = handle.updateAsync();
       return () => <p>ok</p>;
     });
     const container = document.createElement("div");
@@ -117,9 +117,9 @@ describe("setup components", () => {
     let update: (() => void) | undefined;
     const App = setup((handle) => {
       update = () => {
-        void handle.update();
-        void handle.update();
-        void handle.update();
+        handle.update();
+        handle.update();
+        handle.update();
       };
       return () => {
         renders++;
@@ -156,7 +156,7 @@ describe("setup components", () => {
   test("update() during render throws", () => {
     const App = setup((handle) => {
       return () => {
-        void handle.update();
+        handle.update();
         return <p>never</p>;
       };
     });
@@ -170,7 +170,7 @@ describe("setup components", () => {
     let update: (() => Promise<AbortSignal>) | undefined;
     const App = setup((handle) => {
       signal = handle.signal;
-      update = () => handle.update();
+      update = () => handle.updateAsync();
       return () => <p>bye</p>;
     });
     const container = document.createElement("div");

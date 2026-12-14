@@ -1,7 +1,7 @@
 {
   "name": "hono-handle",
   "version": "0.1.0",
-  "description": "Declarative UI, imperative updates. Handle-based components for Hono JSX.",
+  "description": "Declarative UI, imperative updates. A hook-free setup component runtime for Hono JSX.",
   "keywords": [
     "handle",
     "hono",
@@ -11,6 +11,9 @@
     "ui"
   ],
   "license": "MIT",
+  "workspaces": [
+    "examples/*"
+  ],
   "files": [
     "dist"
   ],
@@ -31,11 +34,18 @@
     "test": "vp test",
     "test:run": "vp test --run",
     "check": "vp check",
-    "prepublishOnly": "vp run build"
+    "prepublishOnly": "vp run build",
+    "example:ramen": "npm --workspace hono-handle-example-ramen run dev",
+    "example:ramen:build": "npm --workspace hono-handle-example-ramen run build",
+    "example:ramen:check": "npm --workspace hono-handle-example-ramen run typecheck",
+    "example:ramen:start": "npm --workspace hono-handle-example-ramen run start",
+    "test:oracles": "vitest run --config vitest.oracle.config.ts"
   },
   "devDependencies": {
+    "@tanstack/oracles": "^0.0.7",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.5",
+    "fast-check": "^4.11.0",
     "hono": "^5.0.3",
     "jsdom": "^31.3.0",
     "typescript": "^7.0.2",

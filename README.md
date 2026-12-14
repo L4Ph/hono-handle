@@ -2,7 +2,7 @@
 
 **Declarative UI, imperative updates.**
 
-`hono-handle` adds setup components to [Hono JSX](https://hono.dev/docs/guides/jsx). State lives in a closure, the render function runs on every update, and you call `handle.update()` when the UI should change.
+`hono-handle` is a small, hook-free runtime for [Hono JSX](https://hono.dev/docs/guides/jsx). State lives in a closure, the render function runs on every update, and you call `handle.update()` when the UI should change.
 
 ```tsx
 import { render, setup } from "hono-handle";
@@ -14,7 +14,7 @@ const Counter = setup<{ step: number }>((handle) => {
     <button
       onClick={() => {
         count += handle.props.step;
-        void handle.update();
+        handle.update();
       }}
     >
       {count}
@@ -25,6 +25,8 @@ const Counter = setup<{ step: number }>((handle) => {
 const root = render(<Counter step={1} />, document.getElementById("app")!);
 ```
 
+`hono-handle` does not use `hono/jsx/dom` or any hooks. It has its own small DOM renderer for Hono JSX nodes, so setup components never import or run `useState`, `useRef`, or `useEffect`.
+
 ## Why?
 
 Hono JSX already has hooks (`useState`, `useEffect`) and signals (`hono/jsx/signal`). Both keep component state in the runtime and decide when to re-render automatically.
@@ -34,7 +36,8 @@ Hono JSX already has hooks (`useState`, `useEffect`) and signals (`hono/jsx/sign
 - **Setup runs once per component instance.** Expensive work, timers, and subscriptions are created once.
 - **State is a plain variable.** No hook slots, no dependency tracking, no stores.
 - **Updates are explicit.** Nothing re-renders until you call `handle.update()`.
-- **Rendering stays declarative.** The render function returns JSX; the framework still owns the DOM.
+- **Rendering stays declarative.** The render function returns JSX; `hono-handle` owns the DOM.
+- **No hooks, anywhere.** Not in your components and not inside the library.
 
 It is the same idea as Remix 3's `handle.update()`, packaged for Hono JSX.
 
@@ -44,7 +47,16 @@ It is the same idea as Remix 3's `handle.update()`, packaged for Hono JSX.
 npm install hono-handle hono
 ```
 
-`hono` is a peer dependency.
+`hono` is a peer dependency for its JSX types and runtime. Use `jsxImportSource: "hono/jsx"` (the plain Hono JSX runtime), not `hono/jsx/dom`.
+
+```json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx"
+  }
+}
+```
 
 ## Setup components
 
@@ -56,7 +68,7 @@ const Clock = setup((handle) => {
 
   const timer = setInterval(() => {
     now = new Date();
-    void handle.update();
+    handle.update();
   }, 1000);
 
   handle.signal.addEventListener("abort", () => clearInterval(timer));
@@ -72,22 +84,30 @@ Do not call Hono hooks inside a setup component. Use closure variables for state
 ## `handle.update()`
 
 ```ts
-const signal = await handle.update();
+handle.update();
 ```
 
-`update()` schedules a render. The returned promise resolves with an `AbortSignal` after the update commits. The signal is aborted when the component renders again or is removed.
+`update()` schedules a render and returns nothing, so event handlers stay plain.
 
-Multiple `update()` calls in the same task are batched by Hono into one render.
+If you need to wait for the commit, use `updateAsync()`:
 
-`update()` throws when:
+```ts
+const signal = await handle.updateAsync();
+```
+
+The promise resolves with an `AbortSignal` after the update commits. The signal is aborted when the component renders again or is removed.
+
+Multiple `update()` calls in the same task are batched into one render.
+
+`update()` and `updateAsync()` throw when:
 
 - the component is rendering,
-- it is called before the initial render commits,
-- it is called during server rendering.
+- they are called before the initial render commits,
+- they are called during server rendering.
 
-Calling it during setup logs a warning and resolves after the initial commit; the initial render already includes the setup changes.
+Calling them during setup logs a warning and resolves after the initial commit; the initial render already includes the setup changes.
 
-After unmount, `update()` returns an already-aborted signal.
+After unmount, `update()` does nothing and `updateAsync()` resolves with an already-aborted signal.
 
 ## `handle.props`
 
@@ -136,7 +156,7 @@ The nearest provider wins. Without a provider, `get()` returns the default value
 
 `set()` does not schedule a render by itself. Call `handle.update()` when descendants should render with the new value. Values read from event handlers are the values from the last render.
 
-Context uses Hono's context implementation under the hood, so it also works during server rendering and across async components.
+Context works during client rendering and server rendering.
 
 ## `handle.queueTask()`
 
@@ -165,7 +185,7 @@ const Clock = setup((handle) => {
       clearInterval(timer);
       return;
     }
-    void handle.update();
+    handle.update();
   }, 1000);
 
   return () => <span>{Date.now()}</span>;
@@ -194,7 +214,9 @@ During server rendering:
 - `handle.queueTask()` does nothing,
 - `handle.signal` is available but never aborted.
 
-`renderToReadableStream()` is also exported. `withServerMode()` is available for custom server renderers.
+`renderToReadableStream()` is also exported. It currently emits the rendered HTML as a single chunk.
+
+`hono-handle/server` uses its own HTML renderer for Hono JSX nodes. Hono's `renderToString()` is not supported for setup components; use the server entry.
 
 ## Roots
 
@@ -207,9 +229,9 @@ root.render(<App />); // reuses the root and component instances
 unmount(container); // unmount a root created by render()
 ```
 
-`render()` is a convenience wrapper around `createRoot()` that caches one root per container. Repeated calls update the existing tree instead of remounting it.
+`render()` is a convenience wrapper around `createRoot()` that caches one root per container. Repeated calls update the existing tree instead of remounting it. The first render clears the container.
 
-Use these helpers rather than `hono/jsx/dom`'s `render()`. Hono's `render()` is a one-shot mount: calling it again rebuilds the tree and does not run the previous tree's cleanup.
+`createRoot()` returns a `Root` with `render()` and `unmount()`.
 
 ## API
 
@@ -231,7 +253,7 @@ Creates a root. Returns a `Root` with `render()` and `unmount()`.
 
 ### `unmount(container)`
 
-Unmounts a tree created by `render()`.
+Unmounts a tree rendered into the container.
 
 ### `Handle<P>`
 
@@ -241,16 +263,19 @@ Unmounts a tree created by `render()`.
 | `props`           | Stable props object; values are refreshed before each render.       |
 | `signal`          | Aborted when the component is removed.                              |
 | `context`         | `set(context, value)` and `get(context)`.                           |
-| `update()`        | Schedules a render and resolves with an `AbortSignal` after commit. |
+| `update()`        | Schedules a render.                                                 |
+| `updateAsync()`   | Schedules a render and resolves with an `AbortSignal` after commit. |
 | `queueTask(task)` | Runs `task(signal)` after the next commit.                          |
 
-## Notes and limitations
+## Compatibility and limitations
 
+- `hono-handle` consumes Hono JSX nodes but uses its own renderer. Hono hook components, `hono/jsx/dom` intrinsic wrappers, `ErrorBoundary`, and `Suspense` are not supported inside a `hono-handle` tree.
+- Plain function components are supported as stateless render functions. They are called on every render and must not use hooks.
 - Setup components are synchronous. Do not return a promise from the render function.
-- Hono's `hydrateRoot()` is currently equivalent to `createRoot().render()`; it does not reuse server HTML. If you server-render a tree and mount it on the client, setup runs again. Pass the initial state through props or serialize it yourself.
+- There is no hydration. If you server-render a tree and mount it on the client, setup runs again. Pass the initial state through props or serialize it yourself.
 - Context values are keyed by `HandleContext` objects. Keep context keys at module scope.
 - `handle.update()` is component-level. It re-renders the component and reconciles its children; it is not fine-grained like signals.
-- If you use a DOM shim for server rendering, import `hono-handle/server` (or use `withServerMode()`) so `handle.update()` throws instead of taking the client path.
+- Fragment and array children use comment anchors internally. A component that returns a single element adds no extra nodes.
 
 ## Development
 
@@ -260,6 +285,10 @@ npm run test:run
 npm run check
 npm run build
 ```
+
+## Example
+
+See [`examples/ramen`](./examples/ramen) for a CRUD app built with the Ramen API.
 
 ## License
 
