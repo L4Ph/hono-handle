@@ -16,6 +16,7 @@
   ],
   "type": "module",
   "sideEffects": false,
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
     "./server": "./dist/server.mjs",
