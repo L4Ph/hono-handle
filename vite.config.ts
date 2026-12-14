@@ -21,6 +21,14 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true,
     },
+    overrides: [
+      {
+        files: ["examples/**", "browser/**", "tests/**", "oracles/**"],
+        rules: {
+          "typescript/no-floating-promises": "off",
+        },
+      },
+    ],
   },
   fmt: {},
 });

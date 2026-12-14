@@ -74,7 +74,7 @@ describe("setup components", () => {
       return () => (
         <button
           onClick={() => {
-            void handle.updateAsync().then((signal) => signals.push(signal));
+            void handle.update().then((signal) => signals.push(signal));
           }}
         >
           0
@@ -100,7 +100,7 @@ describe("setup components", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let update: Promise<AbortSignal> | undefined;
     const App = setup((handle) => {
-      update = handle.updateAsync();
+      update = handle.update();
       return () => <p>ok</p>;
     });
     const container = document.createElement("div");
@@ -170,7 +170,7 @@ describe("setup components", () => {
     let update: (() => Promise<AbortSignal>) | undefined;
     const App = setup((handle) => {
       signal = handle.signal;
-      update = () => handle.updateAsync();
+      update = () => handle.update();
       return () => <p>bye</p>;
     });
     const container = document.createElement("div");

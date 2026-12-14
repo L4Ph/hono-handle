@@ -47,18 +47,13 @@ export interface Handle<P = {}> {
    */
   readonly context: HandleContextAccessor;
   /**
-   * Schedule a render.
+   * Schedule a render. The promise resolves with a signal after the update
+   * commits. The signal is aborted on the next render or when the component
+   * is removed.
    *
    * Throws during server rendering and while the component is rendering.
    */
-  update(): void;
-  /**
-   * Schedule a render and resolve after it commits. The signal is aborted
-   * on the next render or when the component is removed.
-   *
-   * Throws during server rendering and while the component is rendering.
-   */
-  updateAsync(): Promise<AbortSignal>;
+  update(): Promise<AbortSignal>;
   /**
    * Run a task after the next commit. The task receives a signal aborted
    * on the next render or when the component is removed.

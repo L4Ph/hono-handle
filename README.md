@@ -87,27 +87,25 @@ Do not call Hono hooks inside a setup component. Use closure variables for state
 handle.update();
 ```
 
-`update()` schedules a render and returns nothing, so event handlers stay plain.
-
-If you need to wait for the commit, use `updateAsync()`:
+`update()` schedules a render. It returns a promise that resolves with an `AbortSignal` after the update commits, matching Remix 3's `handle.update()`. Most event handlers ignore the promise; await it when you need the commit signal:
 
 ```ts
-const signal = await handle.updateAsync();
+const signal = await handle.update();
 ```
 
-The promise resolves with an `AbortSignal` after the update commits. The signal is aborted when the component renders again or is removed.
+The signal is aborted when the component renders again or is removed.
 
 Multiple `update()` calls in the same task are batched into one render.
 
-`update()` and `updateAsync()` throw when:
+`update()` throws when:
 
 - the component is rendering,
-- they are called before the initial render commits,
-- they are called during server rendering.
+- it is called before the initial render commits,
+- it is called during server rendering.
 
-Calling them during setup logs a warning and resolves after the initial commit; the initial render already includes the setup changes.
+Calling it during setup logs a warning; the promise resolves after the initial commit, and the initial render already includes the setup changes.
 
-After unmount, `update()` does nothing and `updateAsync()` resolves with an already-aborted signal.
+After unmount, `update()` resolves with an already-aborted signal.
 
 ## `handle.props`
 
@@ -263,8 +261,7 @@ Unmounts a tree rendered into the container.
 | `props`           | Stable props object; values are refreshed before each render.       |
 | `signal`          | Aborted when the component is removed.                              |
 | `context`         | `set(context, value)` and `get(context)`.                           |
-| `update()`        | Schedules a render.                                                 |
-| `updateAsync()`   | Schedules a render and resolves with an `AbortSignal` after commit. |
+| `update()`        | Schedules a render and resolves with an `AbortSignal` after commit. |
 | `queueTask(task)` | Runs `task(signal)` after the next commit.                          |
 
 ## Compatibility and limitations

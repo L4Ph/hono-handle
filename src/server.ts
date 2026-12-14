@@ -227,11 +227,6 @@ const renderSetupComponent = (
         "handle.update() cannot be called during server rendering. Move browser-only work into an event handler or handle.queueTask().",
       );
     },
-    updateAsync() {
-      throw new Error(
-        "handle.update() cannot be called during server rendering. Move browser-only work into an event handler or handle.queueTask().",
-      );
-    },
     queueTask() {
       // Tasks do not run during server rendering.
     },

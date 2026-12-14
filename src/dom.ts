@@ -586,9 +586,6 @@ const createSetupInstance = (vnode: VNodeObject, tag: Function): SetupInstance =
       },
     },
     update() {
-      void requestUpdate();
-    },
-    updateAsync() {
       return requestUpdate();
     },
     queueTask(task) {

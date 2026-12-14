@@ -183,7 +183,7 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
         count = 0;
         add = (amount: number) => {
           count += amount * handle.props.step;
-          const promise = handle.updateAsync();
+          const promise = handle.update();
           void promise.then((signal) => {
             lastSignal = signal;
           });
@@ -521,7 +521,6 @@ type SsrCase = {
     | "null"
     | "number"
     | "style-string"
-    | "update-async"
     | "value-kinds"
     | "symbol"
     | "bigint"
@@ -559,7 +558,6 @@ const ssrCases: SsrCase[] = [
   { name: "null", kind: "null" },
   { name: "number value", kind: "number" },
   { name: "style string", kind: "style-string" },
-  { name: "updateAsync throws", kind: "update-async" },
   { name: "value kinds", kind: "value-kinds" },
   { name: "symbol value", kind: "symbol" },
   { name: "bigint value", kind: "bigint" },
@@ -641,8 +639,6 @@ oracleProperty<SsrCase, SsrExpected>({
         return { html: '<input value="2">' };
       case "style-string":
         return { html: '<div style="color:blue"></div>' };
-      case "update-async":
-        return { errorContainsServer: true };
       case "value-kinds":
         return { html: "<p>010</p>" };
       case "symbol":
@@ -679,13 +675,9 @@ oracleProperty<SsrCase, SsrExpected>({
   },
   driver: (history, observe) =>
     guardDriver(observe, async () => {
-      if (history.kind === "update" || history.kind === "update-async") {
+      if (history.kind === "update") {
         const App = setup((handle) => {
-          if (history.kind === "update-async") {
-            void handle.updateAsync();
-          } else {
-            handle.update();
-          }
+          handle.update();
           return () => jsx("p", { children: "never" });
         });
         try {
@@ -2521,7 +2513,7 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
         };
         try {
           const App = setup((handle) => {
-            promise = handle.updateAsync();
+            promise = handle.update();
             return () => jsx("p", { children: "ok" });
           });
           render(jsx(App, {}), container);
@@ -2551,7 +2543,7 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
         let handleSignal: AbortSignal | undefined;
         const App = setup((handle) => {
           handleSignal = handle.signal;
-          update = () => handle.updateAsync();
+          update = () => handle.update();
           return () => jsx("p", { children: "bye" });
         });
         const root = render(jsx(App, {}), container);
