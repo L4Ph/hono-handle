@@ -20,7 +20,7 @@ The server seeds an in-memory store from `https://ramen-api.dev/shops`. If the A
 
 ## What it demonstrates
 
-- `setup()` components with state in closures
+- Setup components with state in closures
 - `handle.update()` for every list, form, and toast change
 - `handle.context` for the toast notifier shared by cards and details
 - `handle.queueTask` for focusing the form input after it mounts

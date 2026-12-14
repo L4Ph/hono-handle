@@ -1,13 +1,12 @@
 export { createHandleContext } from "./context.js";
 export { createRoot, render, unmount } from "./dom.js";
-export { setup } from "./setup.js";
 export type {
+  Component,
   Handle,
   HandleContext,
   HandleContextAccessor,
+  RenderFunction,
   Root,
   RootOptions,
-  SetupComponent,
-  SetupFunction,
   Task,
 } from "./types.js";

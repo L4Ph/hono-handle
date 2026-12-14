@@ -1,6 +1,7 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
+import type { Component, Handle } from "hono-handle";
 import { describe, expect, test } from "vitest";
-import { render, setup } from "hono-handle";
+import { render } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -19,7 +20,7 @@ describe("handle.queueTask", () => {
     const events: string[] = [];
     let taskSignal: AbortSignal | undefined;
     const container = document.createElement("div");
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       handle.queueTask((signal) => {
         taskSignal = signal;
         events.push(`task:${container.textContent}`);
@@ -28,7 +29,7 @@ describe("handle.queueTask", () => {
         events.push("render");
         return <p>ready</p>;
       };
-    });
+    };
 
     render(<App />, container);
     await flush();
@@ -39,14 +40,14 @@ describe("handle.queueTask", () => {
 
   test("aborts a task signal on the next render", async () => {
     const signals: AbortSignal[] = [];
-    const App = setup<{ value: number }>((handle) => {
+    const App: Component<{ value: number }> = (handle: Handle<{ value: number }>) => {
       return () => {
         handle.queueTask((signal) => {
           signals.push(signal);
         });
         return <p>{handle.props.value}</p>;
       };
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App value={0} />, container);
     await flush();
@@ -64,7 +65,7 @@ describe("handle.queueTask", () => {
 
   test("keeps each render's task signal for the render that queued it", async () => {
     const runs: Array<{ value: number; aborted: boolean; signal: AbortSignal }> = [];
-    const App = setup<{ value: number }>((handle) => {
+    const App: Component<{ value: number }> = (handle: Handle<{ value: number }>) => {
       return () => {
         const value = handle.props.value;
         handle.queueTask((signal) => {
@@ -72,7 +73,7 @@ describe("handle.queueTask", () => {
         });
         return <p>{value}</p>;
       };
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App value={0} />, container);
     await flush();
@@ -91,7 +92,7 @@ describe("handle.queueTask", () => {
   test("runs tasks queued from event handlers after the next commit", async () => {
     let taskHtml: string | undefined;
     const container = document.createElement("div");
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       return () => (
         <button
           onClick={() => {
@@ -104,7 +105,7 @@ describe("handle.queueTask", () => {
           click
         </button>
       );
-    });
+    };
     render(<App />, container);
 
     click(container, "button");
@@ -116,14 +117,14 @@ describe("handle.queueTask", () => {
   test("flushes remaining tasks with an aborted signal on unmount", async () => {
     let taskSignal: AbortSignal | undefined;
     let queue: (() => void) | undefined;
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       queue = () => {
         handle.queueTask((signal) => {
           taskSignal = signal;
         });
       };
       return () => <p>bye</p>;
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App />, container);
 

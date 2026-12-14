@@ -1,7 +1,7 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
 import { describe, expect, test, vi } from "vitest";
-import { render, setup } from "hono-handle";
-import type { Handle } from "hono-handle";
+import { render } from "hono-handle";
+import type { Handle, Component } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -15,7 +15,7 @@ const click = (container: ParentNode, selector: string): void => {
   element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 };
 
-describe("setup components", () => {
+describe("components", () => {
   test("runs setup once and updates on handle.update()", async () => {
     const setupFn = vi.fn((handle: Handle<{ step: number }>) => {
       let count = 0;
@@ -30,7 +30,7 @@ describe("setup components", () => {
         </button>
       );
     });
-    const Counter = setup(setupFn);
+    const Counter: Component<{ step: number }> = setupFn;
     const container = document.createElement("div");
     const root = render(<Counter step={1} />, container);
 
@@ -52,10 +52,10 @@ describe("setup components", () => {
 
   test("keeps handle.props identity stable while updating its values", async () => {
     let seen: { value: number } | undefined;
-    const App = setup<{ value: number }>((handle) => {
+    const App: Component<{ value: number }> = (handle: Handle<{ value: number }>) => {
       seen = handle.props;
       return () => <span>{handle.props.value}</span>;
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App value={1} />, container);
     const first = seen;
@@ -70,7 +70,7 @@ describe("setup components", () => {
 
   test("update() resolves after commit and aborts its signal on the next render", async () => {
     const signals: AbortSignal[] = [];
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       return () => (
         <button
           onClick={() => {
@@ -80,7 +80,7 @@ describe("setup components", () => {
           0
         </button>
       );
-    });
+    };
     const container = document.createElement("div");
     render(<App />, container);
 
@@ -99,10 +99,10 @@ describe("setup components", () => {
   test("update() during setup warns and resolves after the initial commit", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let update: Promise<AbortSignal> | undefined;
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       update = handle.update();
       return () => <p>ok</p>;
-    });
+    };
     const container = document.createElement("div");
     render(<App />, container);
 
@@ -115,7 +115,7 @@ describe("setup components", () => {
   test("batches multiple update() calls in the same task", async () => {
     let renders = 0;
     let update: (() => void) | undefined;
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       update = () => {
         handle.update();
         handle.update();
@@ -125,7 +125,7 @@ describe("setup components", () => {
         renders++;
         return <p>{renders}</p>;
       };
-    });
+    };
     const container = document.createElement("div");
     render(<App />, container);
 
@@ -137,12 +137,12 @@ describe("setup components", () => {
 
   test("exposes a stable id across renders", async () => {
     const ids: string[] = [];
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       return () => {
         ids.push(handle.id);
         return <label for={handle.id}>{handle.id}</label>;
       };
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App />, container);
     root.render(<App />);
@@ -154,12 +154,12 @@ describe("setup components", () => {
   });
 
   test("update() during render throws", () => {
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       return () => {
         handle.update();
         return <p>never</p>;
       };
-    });
+    };
     const container = document.createElement("div");
 
     expect(() => render(<App />, container)).toThrow(/rendering/);
@@ -168,11 +168,11 @@ describe("setup components", () => {
   test("aborts handle.signal and update() after unmount", async () => {
     let signal: AbortSignal | undefined;
     let update: (() => Promise<AbortSignal>) | undefined;
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       signal = handle.signal;
       update = () => handle.update();
       return () => <p>bye</p>;
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App />, container);
 

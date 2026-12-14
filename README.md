@@ -2,12 +2,13 @@
 
 **Declarative UI, imperative updates.**
 
-A small, hook-free setup-component runtime for Hono JSX. State lives in a closure, the render function runs on update, and you call `handle.update()` when the UI should change.
+A small, hook-free component runtime for Hono JSX. State lives in a closure, the render function runs on update, and you call `handle.update()` when the UI should change.
 
 ```tsx
-import { render, setup } from "hono-handle";
+import { render } from "hono-handle";
+import type { Component } from "hono-handle";
 
-const Counter = setup<{ step: number }>((handle) => {
+const Counter: Component<{ step: number }> = (handle) => {
   let count = 0;
   return () => (
     <button
@@ -19,7 +20,7 @@ const Counter = setup<{ step: number }>((handle) => {
       {count}
     </button>
   );
-});
+};
 
 const root = render(<Counter step={1} />, document.getElementById("app")!);
 root.unmount();
@@ -37,17 +38,17 @@ npm install hono-handle hono
 {
   "compilerOptions": {
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "jsxImportSource": "hono-handle"
   }
 }
 ```
 
-## Setup components
+## Components
 
-Setup runs once per instance and returns a render function. The render function runs initially and after every update.
+Every function component is a setup component. Setup runs once per instance and returns a render function; the render function runs initially and after every update.
 
 ```tsx
-const Clock = setup((handle) => {
+const Clock: Component = (handle) => {
   let now = new Date();
   const timer = setInterval(() => {
     now = new Date();
@@ -55,10 +56,10 @@ const Clock = setup((handle) => {
   }, 1000);
   handle.signal.addEventListener("abort", () => clearInterval(timer));
   return () => <time>{now.toLocaleTimeString()}</time>;
-});
+};
 ```
 
-Use closure variables for state. Do not call Hono hooks inside a setup component.
+Use closure variables for state. Do not call Hono hooks inside a component.
 
 `handle.props` keeps a stable object identity; its values are refreshed before each render. `handle.id` is stable for `for`, `aria-controls`, etc. `handle.signal` aborts on removal.
 
@@ -80,9 +81,9 @@ import { createHandleContext } from "hono-handle";
 
 const Theme = createHandleContext("light");
 
-const Label = setup((handle) => {
+const Label: Component = (handle) => {
   return () => <span>{handle.context.get(Theme)}</span>;
-});
+};
 ```
 
 Provide with `handle.context.set(Theme, value)`. The nearest provider wins; without one, `get()` returns the default. `set()` does not schedule a render—call `handle.update()` when descendants should see the new value.
@@ -115,7 +116,7 @@ unmount(container); // unmount a root created by render()
 
 - Client-side only. There is no server-rendering entry.
 - Own renderer: Hono hook components, `hono/jsx/dom` intrinsic wrappers, `ErrorBoundary`, and `Suspense` are not supported.
-- Plain function components are stateless render functions; do not use hooks in them.
+- Every function component must return a render function; `(props) => JSX` components are not supported.
 - Setup components are synchronous.
 - `update()` is component-level, not fine-grained like signals.
 

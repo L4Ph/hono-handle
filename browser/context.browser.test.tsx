@@ -1,6 +1,7 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
+import type { Component, Handle } from "hono-handle";
 import { describe, expect, test } from "vitest";
-import { createHandleContext, render, setup } from "hono-handle";
+import { createHandleContext, render } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -17,9 +18,9 @@ const click = (container: ParentNode, selector: string): void => {
 describe("handle.context", () => {
   test("returns the default value when no provider exists", () => {
     const Theme = createHandleContext("light", "Theme");
-    const Label = setup((handle) => {
+    const Label: Component = (handle: Handle<{}>) => {
       return () => <span>{handle.context.get(Theme)}</span>;
-    });
+    };
     const container = document.createElement("div");
 
     render(<Label />, container);
@@ -28,15 +29,15 @@ describe("handle.context", () => {
 
   test("provides a value to descendants and updates it", async () => {
     const Theme = createHandleContext("light", "Theme");
-    const Label = setup((handle) => {
+    const Label: Component = (handle: Handle<{}>) => {
       return () => <span>{handle.context.get(Theme)}</span>;
-    });
-    const Provider = setup<{ value: string }>((handle) => {
+    };
+    const Provider: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
       return () => {
         handle.context.set(Theme, handle.props.value);
         return <Label />;
       };
-    });
+    };
     const container = document.createElement("div");
     const root = render(<Provider value="dark" />, container);
 
@@ -49,21 +50,21 @@ describe("handle.context", () => {
 
   test("uses the nearest provider", () => {
     const Theme = createHandleContext("light", "Theme");
-    const Label = setup((handle) => {
+    const Label: Component = (handle: Handle<{}>) => {
       return () => <span>{handle.context.get(Theme)}</span>;
-    });
-    const Inner = setup((handle) => {
+    };
+    const Inner: Component = (handle: Handle<{}>) => {
       return () => {
         handle.context.set(Theme, "inner");
         return <Label />;
       };
-    });
-    const Outer = setup((handle) => {
+    };
+    const Outer: Component = (handle: Handle<{}>) => {
       return () => {
         handle.context.set(Theme, "outer");
         return <Inner />;
       };
-    });
+    };
     const container = document.createElement("div");
 
     render(<Outer />, container);
@@ -72,7 +73,7 @@ describe("handle.context", () => {
 
   test("does not remount children when context is added later", async () => {
     const Theme = createHandleContext("light", "Theme");
-    const Child = setup((handle) => {
+    const Child: Component = (handle: Handle<{}>) => {
       let count = 0;
       return () => (
         <button
@@ -84,15 +85,15 @@ describe("handle.context", () => {
           {count}
         </button>
       );
-    });
+    };
     let provide: (() => void) | undefined;
-    const Provider = setup((handle) => {
+    const Provider: Component = (handle: Handle<{}>) => {
       provide = () => {
         handle.context.set(Theme, "dark");
         handle.update();
       };
       return () => <Child />;
-    });
+    };
     const container = document.createElement("div");
     render(<Provider />, container);
 
@@ -108,12 +109,12 @@ describe("handle.context", () => {
   test("keeps the last rendered value available to event handlers", async () => {
     const Theme = createHandleContext("light", "Theme");
     let read: (() => string) | undefined;
-    const Label = setup((handle) => {
+    const Label: Component = (handle: Handle<{}>) => {
       read = () => handle.context.get(Theme);
       return () => <span>{handle.context.get(Theme)}</span>;
-    });
+    };
     let refresh: (() => void) | undefined;
-    const Provider = setup<{ value: string }>((handle) => {
+    const Provider: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
       handle.context.set(Theme, handle.props.value);
       refresh = () => {
         handle.update();
@@ -127,7 +128,7 @@ describe("handle.context", () => {
           <Label />
         </button>
       );
-    });
+    };
     const container = document.createElement("div");
     render(<Provider value="dark" />, container);
 

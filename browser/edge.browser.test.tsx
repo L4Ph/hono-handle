@@ -1,7 +1,7 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createHandleContext, createRoot, render, setup, unmount } from "hono-handle";
-import type { Handle, Root } from "hono-handle";
+import { createHandleContext, createRoot, render, unmount } from "hono-handle";
+import type { Handle, Root, Component } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -54,10 +54,10 @@ describe("client edge cases", () => {
 
   test("render() returns a Root and reuses component instances", async () => {
     let setups = 0;
-    const App = setup<{ value: string }>((handle) => {
+    const App: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
       setups++;
       return () => <p>{handle.props.value}</p>;
-    });
+    };
     const container = makeContainer();
     const root = trackRoot(render(<App value="one" />, container));
     await flush();
@@ -71,18 +71,23 @@ describe("client edge cases", () => {
 
   test("propagates setup and render errors", () => {
     const container = makeContainer();
-    const SetupError = setup(() => {
+    const SetupError: Component = () => {
       throw new Error("setup boom");
-    });
+    };
     expect(() => render(<SetupError />, container)).toThrow("setup boom");
     expect(container.textContent).toBe("");
 
-    const RenderError = setup(() => {
+    const RenderError: Component = () => {
       return () => {
         throw new Error("render boom");
       };
-    });
+    };
     expect(() => render(<RenderError />, container)).toThrow("render boom");
+
+    const NotARender: Component = (() => <p>no</p>) as unknown as Component;
+    expect(() => render(<NotARender />, container)).toThrow(
+      /NotARender must return a render function/,
+    );
   });
 
   test("update() during render throws with the component name", () => {
@@ -92,7 +97,7 @@ describe("client edge cases", () => {
         return <p>never</p>;
       };
     }
-    const App = setup(Named);
+    const App: Component = Named;
     const container = makeContainer();
     expect(() => render(<App />, container)).toThrow(/Named.*rendering/);
   });
@@ -100,10 +105,10 @@ describe("client edge cases", () => {
   test("update() during setup warns and resolves after the initial commit", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let pending: Promise<AbortSignal> | undefined;
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       pending = handle.update();
       return () => <p>ok</p>;
-    });
+    };
     const container = makeContainer();
     render(<App />, container);
 
@@ -115,10 +120,10 @@ describe("client edge cases", () => {
 
   test("switching to innerHTML unmounts children and aborts their signal", async () => {
     let childSignal: AbortSignal | undefined;
-    const Child = setup((handle) => {
+    const Child: Component = (handle: Handle<{}>) => {
       childSignal = handle.signal;
       return () => <span>child</span>;
-    });
+    };
     const container = makeContainer();
     const root = trackRoot(
       render(
@@ -138,7 +143,7 @@ describe("client edge cases", () => {
   });
 
   test("keyed insertions and removals preserve state by key", async () => {
-    const Item = setup<{ id: string }>((handle) => {
+    const Item: Component<{ id: string }> = (handle: Handle<{ id: string }>) => {
       let count = 0;
       return () => (
         <button
@@ -150,10 +155,10 @@ describe("client edge cases", () => {
           {handle.props.id}:{count}
         </button>
       );
-    });
+    };
     let order = ["a", "b"];
     let setOrder: ((ids: string[]) => void) | undefined;
-    const List = setup((handle) => {
+    const List: Component = (handle: Handle<{}>) => {
       setOrder = (ids) => {
         order = ids;
         handle.update();
@@ -165,7 +170,7 @@ describe("client edge cases", () => {
           ))}
         </div>
       );
-    });
+    };
     const container = makeContainer();
     trackRoot(render(<List />, container));
 
@@ -189,13 +194,13 @@ describe("client edge cases", () => {
 
   test("context pops after a provider and a sibling sees the default", () => {
     const Theme = createHandleContext("light");
-    const Label = setup((handle) => {
+    const Label: Component = (handle: Handle<{}>) => {
       return () => <span>{handle.context.get(Theme)}</span>;
-    });
-    const Provider = setup((handle) => {
+    };
+    const Provider: Component = (handle: Handle<{}>) => {
       handle.context.set(Theme, "dark");
       return () => <Label />;
-    });
+    };
     const container = makeContainer();
     trackRoot(
       render(
@@ -211,7 +216,7 @@ describe("client edge cases", () => {
 
   test("removes attributes, listeners, and values that disappear", async () => {
     const calls: string[] = [];
-    const App = setup<{ removed: boolean }>((handle) => {
+    const App: Component<{ removed: boolean }> = (handle: Handle<{ removed: boolean }>) => {
       return () =>
         handle.props.removed ? (
           <input />
@@ -224,7 +229,7 @@ describe("client edge cases", () => {
             onInput={() => calls.push("input")}
           />
         );
-    });
+    };
     const container = makeContainer();
     const root = trackRoot(render(<App removed={false} />, container));
     await flush();
@@ -249,9 +254,9 @@ describe("client edge cases", () => {
   });
 
   test("unmount() removes a cached render root", async () => {
-    const App = setup(() => {
+    const App: Component = () => {
       return () => <p>cached</p>;
-    });
+    };
     const container = makeContainer();
     render(<App />, container);
     await flush();

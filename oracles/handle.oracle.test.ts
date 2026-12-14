@@ -1,8 +1,7 @@
+import type { Component, Handle } from "../src/index.js";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import { jsx } from "hono/jsx/jsx-runtime";
-import { createHandleContext, createRoot, render, setup, unmount } from "../src/index.js";
-import { SETUP_COMPONENT } from "../src/setup.js";
-import type { Handle } from "../src/index.js";
+import { jsx } from "../src/jsx-runtime.js";
+import { createHandleContext, createRoot, render, unmount } from "../src/index.js";
 
 const flush = async (turns = 4): Promise<void> => {
   for (let i = 0; i < turns; i++) {
@@ -82,11 +81,6 @@ type ExpectedUpdate = {
   snapshots: Snapshot[];
   final: Snapshot;
   handleSignalAborted: boolean;
-  metadata: {
-    displayName: string;
-    markerType: string;
-    markerMatches: boolean;
-  };
 };
 
 oracleProperty<UpdateHistory, ExpectedUpdate>({
@@ -97,7 +91,7 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
     authority:
       "README: setup runs once, handle.update schedules a render, multiple calls in one task batch, handle.props is refreshed before render, and handle.signal aborts on removal.",
     limits:
-      "This property covers one setup component, direct update calls, and synchronous DOM rendering. It does not cover context, queued tasks, keyed lists, SSR, or event-handler dispatch.",
+      "This property covers one setup component, direct update calls, and synchronous DOM rendering. It does not cover context, queued tasks, keyed lists, or event-handler dispatch.",
   },
   histories: { enumerated: updateHistories },
   label: (history) => history.name,
@@ -159,11 +153,6 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
       snapshots,
       final: snapshots.at(-1) as Snapshot,
       handleSignalAborted: history.actions.some((action) => action.kind === "unmount"),
-      metadata: {
-        displayName: "NamedCounter",
-        markerType: "symbol",
-        markerMatches: true,
-      },
     };
   },
   driver: (history, observe) =>
@@ -193,7 +182,7 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
         };
       }
 
-      const App = setup(NamedCounter);
+      const App: Component<{ step: number }> = NamedCounter;
 
       const container = document.createElement("div");
       const root = render(jsx(App, { step: history.step }), container);
@@ -235,12 +224,6 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
       observe("snapshots", snapshots);
       observe("final", snapshots.at(-1));
       observe("handleSignalAborted", handleRef?.signal.aborted);
-      observe("metadata", {
-        displayName: App.displayName,
-        markerType: typeof SETUP_COMPONENT,
-        markerMatches:
-          (App as unknown as Record<symbol, unknown>)[SETUP_COMPONENT] === NamedCounter,
-      });
     }),
   check: (_history, observations, expected) => {
     const observation = (checkpoint: string) =>
@@ -248,7 +231,6 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
 
     return (
       differs("crash", "handle-update", observation("crash"), undefined) ??
-      differs("metadata", "handle-update", observation("metadata"), expected.metadata) ??
       differs("snapshots", "handle-update", observation("snapshots"), expected.snapshots) ??
       differs("final", "handle-update", observation("final"), expected.final) ??
       differs(
@@ -279,7 +261,7 @@ oracleProperty<UpdateHistory, ExpectedUpdate>({
         ),
     },
   ],
-  owns: ["src/setup.ts", "src/dom.ts"],
+  owns: ["src/dom.ts"],
 });
 
 type ContextHistory = {
@@ -356,27 +338,27 @@ oracleProperty<ContextHistory, { snapshots: string[] }>({
   driver: (history, observe) =>
     guardDriver(observe, async () => {
       const Theme = createHandleContext("light", "Theme");
-      const Label = setup((handle) => {
+      const Label: Component = (handle: Handle<{}>) => {
         return () => jsx("span", { children: handle.context.get(Theme) });
-      });
+      };
       let setValue: ((value: string) => void) | undefined;
       let refresh: (() => void) | undefined;
-      const Provider = setup<{ value: string }>((handle) => {
+      const Provider: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
         handle.context.set(Theme, handle.props.value);
         setValue = (value) => handle.context.set(Theme, value);
         refresh = () => {
           handle.update();
         };
         return () => jsx(Label, {});
-      });
-      const Inner = setup((handle) => {
+      };
+      const Inner: Component = (handle: Handle<{}>) => {
         handle.context.set(Theme, "inner");
         return () => jsx(Label, {});
-      });
-      const Outer = setup((handle) => {
+      };
+      const Outer: Component = (handle: Handle<{}>) => {
         handle.context.set(Theme, "outer");
         return () => jsx(Inner, {});
-      });
+      };
 
       const container = document.createElement("div");
       const tree =
@@ -610,7 +592,7 @@ oracleProperty<KeyedHistory, { snapshots: string[][] }>({
   },
   driver: (history, observe) =>
     guardDriver(observe, async () => {
-      const Item = setup<{ id: string }>((handle) => {
+      const Item: Component<{ id: string }> = (handle: Handle<{ id: string }>) => {
         let count = 0;
         return () =>
           jsx("button", {
@@ -620,9 +602,9 @@ oracleProperty<KeyedHistory, { snapshots: string[][] }>({
               handle.update();
             },
           });
-      });
+      };
       let setOrder: ((ids: string[]) => void) | undefined;
-      const List = setup((handle) => {
+      const List: Component = (handle: Handle<{}>) => {
         let order = [...history.order];
         setOrder = (ids) => {
           order = [...ids];
@@ -632,7 +614,7 @@ oracleProperty<KeyedHistory, { snapshots: string[][] }>({
           jsx("div", {
             children: order.map((id) => jsx(Item, { id }, id)),
           });
-      });
+      };
 
       const container = document.createElement("div");
       render(jsx(List, {}), container);
@@ -742,9 +724,8 @@ oracleProperty<TaskHistory, { runs: TaskRun[] }>({
     statement:
       "For every sequence of updates, late queues, and removal, queued tasks run once after the commit that owns them, see the committed text when not aborted, receive an aborted signal on the next render or removal, and a task queued after removal never runs.",
     authority:
-      "README: queueTask runs after the next commit; the signal aborts on the next render or removal; tasks still queued at unmount run with an aborted signal; queueTask does nothing during server rendering.",
-    limits:
-      "This property covers DOM commits and removal. It does not cover task exceptions or server rendering.",
+      "README: queueTask runs after the next commit; the signal aborts on the next render or removal; tasks still queued at unmount run with an aborted signal; queueTask is client-only.",
+    limits: "This property covers DOM commits and removal. It does not cover task exceptions.",
   },
   histories: { enumerated: taskHistories },
   label: (history) => history.name,
@@ -831,7 +812,7 @@ oracleProperty<TaskHistory, { runs: TaskRun[] }>({
       let queueLate: (() => void) | undefined;
       let renderCount = 0;
 
-      const App = setup((handle) => {
+      const App: Component = (handle: Handle<{}>) => {
         const queue = (label: string) => {
           handle.queueTask((signal) => {
             runs.push({
@@ -858,7 +839,7 @@ oracleProperty<TaskHistory, { runs: TaskRun[] }>({
           }
           return jsx("p", { children: String(renderCount - 1) });
         };
-      });
+      };
 
       const root = render(jsx(App, {}), container);
       await flush();
@@ -923,7 +904,6 @@ type DomCaseKind =
   | "innerHTML"
   | "void"
   | "fragment"
-  | "plain"
   | "conditional"
   | "replacement"
   | "label"
@@ -940,7 +920,6 @@ const domCases: DomCase[] = [
   { name: "innerHTML and children", kind: "innerHTML" },
   { name: "void elements", kind: "void" },
   { name: "fragment arrays", kind: "fragment" },
-  { name: "plain function components", kind: "plain" },
   { name: "conditional children", kind: "conditional" },
   { name: "root replacement", kind: "replacement" },
   { name: "label for attribute", kind: "label" },
@@ -972,9 +951,9 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
   id: "handle-dom-attributes",
   law: {
     statement:
-      "For every sequence of attribute, style, input, innerHTML, void, fragment, plain-component, and replacement renders, the DOM exposes the latest values, removes attributes and listeners that disappeared, ignores children of void elements, and keeps text and child structure in the model order.",
+      "For every sequence of attribute, style, input, innerHTML, void, fragment, component, and replacement renders, the DOM exposes the latest values, removes attributes and listeners that disappeared, ignores children of void elements, and keeps text and child structure in the model order.",
     authority:
-      "README: plain Hono JSX nodes render into the DOM; the renderer owns attributes, styles, values, void elements, fragments, and plain function components.",
+      "README: Hono JSX nodes render into the DOM; the renderer owns attributes, styles, values, void elements, fragments, and setup components.",
     limits:
       "This property covers DOM properties and structure. It does not cover event dispatch, refs, task timing, or error paths.",
   },
@@ -1084,14 +1063,6 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
             { text: "", spans: 0, bs: 0 },
           ],
         };
-      case "plain":
-        return {
-          snapshots: [
-            { tag: "P", text: "one" },
-            { tag: "P", text: "two" },
-            { tag: "SPAN", text: "two" },
-          ],
-        };
       case "conditional":
         return {
           snapshots: [
@@ -1107,7 +1078,7 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
             { tag: "SECTION", text: "one" },
             { tag: "ARTICLE", text: "two" },
             { tag: "SPAN", text: "three" },
-            { tag: "P", text: "four" },
+            { tag: "I", text: "four" },
             { text: "" },
           ],
         };
@@ -1351,24 +1322,6 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
           spans: container.querySelectorAll("span").length,
           bs: container.querySelectorAll("b").length,
         });
-      } else if (history.kind === "plain") {
-        const Plain = (props: { text: string }) => jsx("p", { children: props.text });
-        await renderStep(jsx(Plain, { text: "one" }));
-        snapshots.push({
-          tag: container.firstElementChild?.tagName,
-          text: container.textContent ?? "",
-        });
-        await renderStep(jsx(Plain, { text: "two" }));
-        snapshots.push({
-          tag: container.firstElementChild?.tagName,
-          text: container.textContent ?? "",
-        });
-        const PlainSpan = (props: { text: string }) => jsx("span", { children: props.text });
-        await renderStep(jsx(PlainSpan, { text: "two" }));
-        snapshots.push({
-          tag: container.firstElementChild?.tagName,
-          text: container.textContent ?? "",
-        });
       } else if (history.kind === "conditional") {
         await renderStep(jsx("div", { children: jsx("span", { children: "a" }) }));
         snapshots.push({
@@ -1410,8 +1363,7 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
           tag: container.firstElementChild?.tagName,
           text: container.textContent ?? "",
         });
-        const Plain = (props: { text: string }) => jsx("p", { children: props.text });
-        await renderStep(jsx(Plain, { text: "four" }));
+        await renderStep(jsx("i", { children: "four" }));
         snapshots.push({
           tag: container.firstElementChild?.tagName,
           text: container.textContent ?? "",
@@ -1456,10 +1408,10 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
         });
       } else if (history.kind === "innerHTML-switch") {
         let childSignal: AbortSignal | undefined;
-        const Child = setup((handle) => {
+        const Child: Component = (handle: Handle<{}>) => {
           childSignal = handle.signal;
           return () => jsx("span", { children: "child" });
-        });
+        };
         await renderStep(jsx("div", { children: jsx(Child, {}) }));
         let el = container.firstElementChild as HTMLElement;
         snapshots.push({
@@ -1493,9 +1445,10 @@ oracleProperty<DomCase, { snapshots: unknown[] }>({
           tag: container.firstElementChild?.tagName ?? null,
           text: container.textContent ?? "",
         });
-        const Plain = (props: { text: string }) => jsx("p", { children: props.text });
-        const SetupA = setup(() => () => jsx("i", { children: "setup" }));
-        const SetupB = setup(() => () => jsx("span", { children: "setup-b" }));
+        const Plain: Component<{ text: string }> = (handle) => () =>
+          jsx("p", { children: handle.props.text });
+        const SetupA: Component = () => () => jsx("i", { children: "setup" });
+        const SetupB: Component = () => () => jsx("span", { children: "setup-b" });
 
         await renderStep(jsx("p", { children: "text" }));
         snapshots.push(snapshot());
@@ -1886,10 +1839,10 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
 
       if (history === "root-reuse") {
         let setups = 0;
-        const App = setup<{ value: string }>((handle) => {
+        const App: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
           setups++;
           return () => jsx("p", { children: handle.props.value });
-        });
+        };
         const root = createRoot(container);
         root.render(jsx(App, { value: "0" }));
         await flush();
@@ -1906,10 +1859,10 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
         result.text = container.textContent;
       } else if (history === "render-helper") {
         let setups = 0;
-        const App = setup<{ value: string }>((handle) => {
+        const App: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
           setups++;
           return () => jsx("p", { children: handle.props.value });
-        });
+        };
         render(jsx(App, { value: "one" }), container);
         await flush();
         render(jsx(App, { value: "two" }), container);
@@ -1945,9 +1898,9 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
           console.warn = original;
         }
       } else if (history === "setup-error") {
-        const Bad = setup(() => {
+        const Bad: Component = () => {
           throw new Error("setup boom");
-        });
+        };
         try {
           render(jsx(Bad, {}), container);
           result.error = "no throw";
@@ -1956,11 +1909,11 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
         }
         result.text = container.textContent;
       } else if (history === "render-error") {
-        const Bad = setup(() => {
+        const Bad: Component = () => {
           return () => {
             throw new Error("render boom");
           };
-        });
+        };
         try {
           render(jsx(Bad, {}), container);
           result.error = "no throw";
@@ -1975,10 +1928,10 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
           warned = true;
         };
         try {
-          const App = setup((handle) => {
+          const App: Component = (handle: Handle<{}>) => {
             promise = handle.update();
             return () => jsx("p", { children: "ok" });
-          });
+          };
           render(jsx(App, {}), container);
           await flush();
         } finally {
@@ -1989,12 +1942,12 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
         result.warned = warned;
         result.aborted = signal.aborted;
       } else if (history === "update-during-render") {
-        const App = setup((handle) => {
+        const App: Component = (handle: Handle<{}>) => {
           return () => {
             handle.update();
             return jsx("p", { children: "never" });
           };
-        });
+        };
         try {
           render(jsx(App, {}), container);
           result.errorHasRendering = false;
@@ -2004,11 +1957,11 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
       } else if (history === "update-after-unmount") {
         let update: (() => Promise<AbortSignal>) | undefined;
         let handleSignal: AbortSignal | undefined;
-        const App = setup((handle) => {
+        const App: Component = (handle: Handle<{}>) => {
           handleSignal = handle.signal;
           update = () => handle.update();
           return () => jsx("p", { children: "bye" });
-        });
+        };
         const root = render(jsx(App, {}), container);
         root.unmount();
         await flush();
@@ -2023,7 +1976,7 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
             return jsx("p", { children: "never" });
           };
         }
-        const App = setup(Named);
+        const App: Component = Named;
         try {
           render(jsx(App, {}), container);
           result.errorHasName = false;
@@ -2031,7 +1984,7 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
           result.errorHasName = String(error).includes("Named");
         }
       } else if (history === "plain-error") {
-        const Plain = () => {
+        const Plain: Component = () => {
           throw new Error("plain boom");
         };
         try {
@@ -2047,9 +2000,9 @@ oracleProperty<RootCaseKind, { result: Record<string, unknown> }>({
         await flush();
         result.text = container.textContent;
       } else {
-        const App = setup<{ value: string }>((handle) => {
+        const App: Component<{ value: string }> = (handle: Handle<{ value: string }>) => {
           return () => jsx("p", { children: handle.props.value });
-        });
+        };
         const root = render(jsx(App, { value: "first" }), container);
         await flush();
         result.hasRender = typeof root.render === "function";

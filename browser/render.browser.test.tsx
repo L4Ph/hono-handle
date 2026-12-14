@@ -1,6 +1,7 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
+import type { Component, Handle } from "hono-handle";
 import { describe, expect, test } from "vitest";
-import { render, setup, unmount } from "hono-handle";
+import { render, unmount } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -9,7 +10,7 @@ const flush = async (): Promise<void> => {
 describe("DOM rendering", () => {
   test("renders attributes, styles, values, and event handlers", async () => {
     let submitted = "";
-    const App = setup((handle) => {
+    const App: Component = (handle: Handle<{}>) => {
       let value = "ramen";
       return () => (
         <form
@@ -34,7 +35,7 @@ describe("DOM rendering", () => {
           <span data-test="result">{submitted || "none"}</span>
         </form>
       );
-    });
+    };
     const container = document.createElement("div");
     render(<App />, container);
 
@@ -55,7 +56,7 @@ describe("DOM rendering", () => {
   });
 
   test("keeps keyed component state when children reorder", async () => {
-    const Item = setup<{ id: string }>((handle) => {
+    const Item: Component<{ id: string }> = (handle: Handle<{ id: string }>) => {
       let count = 0;
       return () => (
         <button
@@ -67,10 +68,10 @@ describe("DOM rendering", () => {
           {handle.props.id}:{count}
         </button>
       );
-    });
+    };
     let order = ["a", "b", "c"];
     let reorder: (() => void) | undefined;
-    const List = setup((handle) => {
+    const List: Component = (handle: Handle<{}>) => {
       reorder = () => {
         order = ["c", "a", "b"];
         handle.update();
@@ -82,7 +83,7 @@ describe("DOM rendering", () => {
           ))}
         </div>
       );
-    });
+    };
     const container = document.createElement("div");
     render(<List />, container);
 
@@ -99,14 +100,14 @@ describe("DOM rendering", () => {
   });
 
   test("handles conditional children and arrays", async () => {
-    const App = setup<{ show: boolean }>((handle) => {
+    const App: Component<{ show: boolean }> = (handle: Handle<{ show: boolean }>) => {
       return () => (
         <div>
           {handle.props.show ? <span>shown</span> : null}
           {[<b key="one">one</b>, <b key="two">two</b>]}
         </div>
       );
-    });
+    };
     const container = document.createElement("div");
     const root = render(<App show={false} />, container);
 

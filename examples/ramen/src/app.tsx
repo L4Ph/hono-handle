@@ -1,5 +1,6 @@
-/** @jsxImportSource hono/jsx */
-import { createHandleContext, setup } from "hono-handle";
+/** @jsxImportSource hono-handle */
+import { createHandleContext } from "hono-handle";
+import type { Component } from "hono-handle";
 import { api } from "./api.js";
 import type { Shop, ShopInput } from "./api.js";
 
@@ -24,7 +25,7 @@ type ShopCardProps = {
   onDelete: (shop: Shop) => void;
 };
 
-const ShopCard = setup<ShopCardProps>((handle) => {
+const ShopCard: Component<ShopCardProps> = (handle) => {
   return () => {
     const { shop, selected } = handle.props;
     const notify = handle.context.get(ToastContext);
@@ -86,7 +87,7 @@ const ShopCard = setup<ShopCardProps>((handle) => {
       </article>
     );
   };
-});
+};
 
 type ShopDetailProps = {
   shop: Shop;
@@ -94,7 +95,7 @@ type ShopDetailProps = {
   onDelete: (shop: Shop) => void;
 };
 
-const ShopDetail = setup<ShopDetailProps>((handle) => {
+const ShopDetail: Component<ShopDetailProps> = (handle) => {
   return () => {
     const shop = handle.props.shop;
     const notify = handle.context.get(ToastContext);
@@ -139,7 +140,7 @@ const ShopDetail = setup<ShopDetailProps>((handle) => {
       </div>
     );
   };
-});
+};
 
 type ShopFormProps = {
   shop: Shop | null;
@@ -148,7 +149,7 @@ type ShopFormProps = {
   onCancel: () => void;
 };
 
-const ShopForm = setup<ShopFormProps>((handle) => {
+const ShopForm: Component<ShopFormProps> = (handle) => {
   let name = handle.props.shop?.name ?? "";
   let prefecture = handle.props.shop?.prefecture ?? "";
   let photoUrl = handle.props.shop?.photos[0]?.url ?? "";
@@ -260,9 +261,9 @@ const ShopForm = setup<ShopFormProps>((handle) => {
       </form>
     );
   };
-});
+};
 
-export const App = setup((handle) => {
+export const App: Component = (handle) => {
   let shops: Shop[] = [];
   let query = "";
   let loading = true;
@@ -591,4 +592,4 @@ export const App = setup((handle) => {
       </div>
     );
   };
-});
+};

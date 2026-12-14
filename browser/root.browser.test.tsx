@@ -1,6 +1,7 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
+import type { Component, Handle } from "hono-handle";
 import { describe, expect, test } from "vitest";
-import { createRoot, render, setup, unmount } from "hono-handle";
+import { createRoot, render, unmount } from "hono-handle";
 
 const flush = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -9,10 +10,10 @@ const flush = async (): Promise<void> => {
 describe("root helpers", () => {
   test("render() reuses the same root and preserves setup state", async () => {
     let setups = 0;
-    const App = setup<{ label: string }>((handle) => {
+    const App: Component<{ label: string }> = (handle: Handle<{ label: string }>) => {
       setups++;
       return () => <button>{handle.props.label}</button>;
-    });
+    };
     const container = document.createElement("div");
 
     const first = render(<App label="first" />, container);
@@ -25,9 +26,9 @@ describe("root helpers", () => {
   });
 
   test("createRoot() can unmount the tree", async () => {
-    const App = setup(() => {
+    const App: Component = () => {
       return () => <p>mounted</p>;
-    });
+    };
     const container = document.createElement("div");
     const root = createRoot(container);
 
@@ -41,10 +42,10 @@ describe("root helpers", () => {
 
   test("unmount() removes a tree rendered with render()", async () => {
     let setups = 0;
-    const App = setup(() => {
+    const App: Component = () => {
       setups++;
       return () => <p>mounted</p>;
-    });
+    };
     const container = document.createElement("div");
 
     render(<App />, container);

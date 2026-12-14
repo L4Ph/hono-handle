@@ -23,6 +23,8 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./jsx-dev-runtime": "./dist/jsx-dev-runtime.mjs",
+    "./jsx-runtime": "./dist/jsx-runtime.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -44,7 +46,8 @@
     "test:browser:watch": "vitest --config vitest.browser.config.ts",
     "pretest": "npm run build",
     "pretest:browser": "npm run build",
-    "pretest:browser:watch": "npm run build"
+    "pretest:browser:watch": "npm run build",
+    "precheck": "npm run build"
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.7",

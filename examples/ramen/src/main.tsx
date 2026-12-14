@@ -1,4 +1,4 @@
-/** @jsxImportSource hono/jsx */
+/** @jsxImportSource hono-handle */
 import { render } from "hono-handle";
 import { App } from "./app.js";
 import "./styles.css";

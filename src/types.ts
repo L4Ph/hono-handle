@@ -1,4 +1,4 @@
-import type { Child, FC } from "hono/jsx";
+import type { Child } from "hono/jsx";
 
 /**
  * A task queued with `handle.queueTask()`.
@@ -26,7 +26,7 @@ export interface HandleContextAccessor {
 }
 
 /**
- * The control surface passed to a setup function.
+ * The control surface passed to a component's setup function.
  */
 export interface Handle<P = {}> {
   /**
@@ -51,7 +51,7 @@ export interface Handle<P = {}> {
    * commits. The signal is aborted on the next render or when the component
    * is removed.
    *
-   * Throws during server rendering and while the component is rendering.
+   * Throws while the component is rendering or before the initial commit.
    */
   update(): Promise<AbortSignal>;
   /**
@@ -62,14 +62,14 @@ export interface Handle<P = {}> {
 }
 
 /**
- * The function passed to `setup()`.
+ * A component's render function.
  */
-export type SetupFunction<P = {}> = (handle: Handle<P>) => () => Child;
+export type RenderFunction = () => Child;
 
 /**
- * A component created by `setup()`.
+ * A component. Setup runs once per instance and returns the render function.
  */
-export type SetupComponent<P = {}> = FC<P>;
+export type Component<P = {}> = (handle: Handle<P>) => RenderFunction;
 
 /**
  * A mounted tree returned by `createRoot()`.

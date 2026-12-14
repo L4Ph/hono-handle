@@ -14,15 +14,14 @@ import {
   isVNode,
 } from "./internal/vnode.js";
 import type { VNodeObject } from "./internal/vnode.js";
-import { SETUP_COMPONENT } from "./setup.js";
-import type { Handle, HandleContext, Root, RootOptions, SetupFunction, Task } from "./types.js";
+import type { Component, Handle, HandleContext, Root, RootOptions, Task } from "./types.js";
 
 type AnyProps = Record<string, unknown>;
 type Container = HTMLElement | DocumentFragment;
 
-type SetupInstance = {
+type ComponentInstance = {
   tag: Function;
-  setupFn: SetupFunction<AnyProps>;
+  component: Component<AnyProps>;
   handle: Handle<AnyProps>;
   render: () => Child;
   phase: "setup" | "render" | "idle";
@@ -71,16 +70,7 @@ type ComponentMount = {
   parent: Node;
   tag: Function;
   key: unknown;
-  instance: SetupInstance;
-  output: Mount;
-  vnode: VNodeObject;
-};
-
-type PlainMount = {
-  kind: "plain";
-  parent: Node;
-  tag: Function;
-  key: unknown;
+  instance: ComponentInstance;
   output: Mount;
   vnode: VNodeObject;
 };
@@ -94,7 +84,7 @@ type FragmentMount = {
   children: Mount[];
 };
 
-type Mount = TextMount | EmptyMount | ElementMount | ComponentMount | PlainMount | FragmentMount;
+type Mount = TextMount | EmptyMount | ElementMount | ComponentMount | FragmentMount;
 
 type VNode = Child | VNodeObject;
 
@@ -160,7 +150,6 @@ const getNodes = (mount: Mount): Node[] => {
     case "element":
       return [mount.node];
     case "component":
-    case "plain":
       return getNodes(mount.output);
     case "fragment":
       return [mount.start, ...mount.children.flatMap((child) => getNodes(child)), mount.end];
@@ -383,7 +372,7 @@ const isCompatible = (mount: Mount, vnode: VNode): boolean => {
     return mount.kind === "element" && mount.tag === vnode.tag;
   }
   if (typeof vnode.tag === "function") {
-    return (mount.kind === "component" || mount.kind === "plain") && mount.tag === vnode.tag;
+    return mount.kind === "component" && mount.tag === vnode.tag;
   }
   return false;
 };
@@ -519,8 +508,8 @@ const createElementMount = (
   return mount;
 };
 
-const createSetupInstance = (vnode: VNodeObject, tag: Function): SetupInstance => {
-  const setupFn = (tag as unknown as Record<symbol, SetupFunction<AnyProps>>)[SETUP_COMPONENT];
+const createComponentInstance = (vnode: VNodeObject, tag: Function): ComponentInstance => {
+  const component = tag as Component<AnyProps>;
   const contextValues = new Map<HandleContext<unknown>, unknown>();
   const connected = new AbortController();
   const updateController = new AbortController();
@@ -528,7 +517,7 @@ const createSetupInstance = (vnode: VNodeObject, tag: Function): SetupInstance =
 
   const instance = {
     tag,
-    setupFn,
+    component,
     handle: undefined as unknown as Handle<AnyProps>,
     render: undefined as unknown as () => Child,
     phase: "setup",
@@ -541,7 +530,7 @@ const createSetupInstance = (vnode: VNodeObject, tag: Function): SetupInstance =
     pendingUpdates: [],
     contextValues,
     contextSnapshot: snapshotContext(),
-  } as SetupInstance;
+  } as ComponentInstance;
 
   const requestUpdate = (): Promise<AbortSignal> => {
     if (instance.removed) {
@@ -604,14 +593,14 @@ const createSetupInstance = (vnode: VNodeObject, tag: Function): SetupInstance =
   return instance;
 };
 
-const resolvePending = (instance: SetupInstance, signal: AbortSignal): void => {
+const resolvePending = (instance: ComponentInstance, signal: AbortSignal): void => {
   const pending = instance.pendingUpdates.splice(0);
   for (const resolve of pending) {
     resolve(signal);
   }
 };
 
-const commit = (instance: SetupInstance): void => {
+const commit = (instance: ComponentInstance): void => {
   instance.committed = true;
   const signal = instance.updateController.signal;
   resolvePending(instance, signal);
@@ -629,7 +618,7 @@ const createComponentMount = (
   before: Node | null,
 ): ComponentMount => {
   const tag = vnode.tag as Function;
-  const instance = createSetupInstance(vnode, tag);
+  const instance = createComponentInstance(vnode, tag);
 
   const mount: ComponentMount = {
     kind: "component",
@@ -646,7 +635,13 @@ const createComponentMount = (
   try {
     instance.contextSnapshot = snapshotContext();
     instance.phase = "setup";
-    instance.render = instance.setupFn(instance.handle);
+    const render = instance.component(instance.handle);
+    if (typeof render !== "function") {
+      throw new Error(
+        `${componentName(tag)} must return a render function, received ${typeof render}`,
+      );
+    }
+    instance.render = render;
     instance.phase = "render";
     instance.updateController = new AbortController();
     pushContext(instance.contextValues);
@@ -679,20 +674,6 @@ const createComponentMount = (
   }
 };
 
-const createPlainMount = (vnode: VNodeObject, parent: Node, before: Node | null): PlainMount => {
-  const tag = vnode.tag as Function;
-  const mount: PlainMount = {
-    kind: "plain",
-    parent,
-    tag,
-    key: getKey(vnode),
-    output: undefined as unknown as Mount,
-    vnode,
-  };
-  mount.output = mountVNode(tag(getProps(vnode)), parent, before);
-  return mount;
-};
-
 const mountVNode = (vnode: VNode, parent: Node, before: Node | null): Mount => {
   if (isText(vnode)) {
     return createTextMount(vnode, parent, before);
@@ -716,10 +697,7 @@ const mountVNode = (vnode: VNode, parent: Node, before: Node | null): Mount => {
     return createElementMount(vnode, parent, before);
   }
   if (typeof vnode.tag === "function") {
-    if ((vnode.tag as unknown as Record<symbol, unknown>)[SETUP_COMPONENT]) {
-      return createComponentMount(vnode, parent, before);
-    }
-    return createPlainMount(vnode, parent, before);
+    return createComponentMount(vnode, parent, before);
   }
   throw new Error(`Unsupported JSX tag: ${String(vnode.tag)}`);
 };
@@ -806,18 +784,11 @@ const patchMount = (mount: Mount, vnode: VNode): Mount => {
     return element;
   }
   if (typeof vnode.tag === "function") {
-    const isSetup = Boolean((vnode.tag as unknown as Record<symbol, unknown>)[SETUP_COMPONENT]);
-    if (isSetup) {
-      const component = mount as ComponentMount;
-      component.vnode = vnode;
-      syncProps(component.instance.handle.props, getProps(vnode));
-      updateComponent(component);
-      return component;
-    }
-    const plain = mount as PlainMount;
-    plain.vnode = vnode;
-    plain.output = patchMount(plain.output, (vnode.tag as Function)(getProps(vnode)));
-    return plain;
+    const component = mount as ComponentMount;
+    component.vnode = vnode;
+    syncProps(component.instance.handle.props, getProps(vnode));
+    updateComponent(component);
+    return component;
   }
   return mount;
 };
@@ -858,9 +829,6 @@ const unmountMount = (mount: Mount): void => {
     }
     case "component":
       unmountComponent(mount);
-      return;
-    case "plain":
-      unmountMount(mount.output);
       return;
     case "fragment":
       for (const child of mount.children) {
