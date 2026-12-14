@@ -112,6 +112,47 @@ describe("setup components", () => {
     warn.mockRestore();
   });
 
+  test("batches multiple update() calls in the same task", async () => {
+    let renders = 0;
+    let update: (() => void) | undefined;
+    const App = setup((handle) => {
+      update = () => {
+        void handle.update();
+        void handle.update();
+        void handle.update();
+      };
+      return () => {
+        renders++;
+        return <p>{renders}</p>;
+      };
+    });
+    const container = document.createElement("div");
+    render(<App />, container);
+
+    expect(renders).toBe(1);
+    update?.();
+    await flush();
+    expect(renders).toBe(2);
+  });
+
+  test("exposes a stable id across renders", async () => {
+    const ids: string[] = [];
+    const App = setup((handle) => {
+      return () => {
+        ids.push(handle.id);
+        return <label for={handle.id}>{handle.id}</label>;
+      };
+    });
+    const container = document.createElement("div");
+    const root = render(<App />, container);
+    root.render(<App />);
+    await flush();
+
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+    expect(container.querySelector("label")?.htmlFor).toBe(ids[0]);
+  });
+
   test("update() during render throws", () => {
     const App = setup((handle) => {
       return () => {
