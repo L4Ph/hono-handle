@@ -46,7 +46,6 @@
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.7",
-    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.5",
     "@vitest/browser-preview": "^5.1.2",
     "fast-check": "^4.11.0",

@@ -13,9 +13,8 @@ export default defineConfig({
     exports: true,
   },
   test: {
-    environment: "jsdom",
+    environment: "node",
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
-    setupFiles: ["tests/setup.ts"],
   },
   lint: {
     options: {

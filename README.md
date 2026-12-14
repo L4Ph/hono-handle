@@ -280,16 +280,16 @@ Unmounts a tree rendered into the container.
 ## Verification
 
 ```sh
-npm run test:run          # jsdom unit tests
+npm run test:run          # Node SSR tests
 npm run test:browser      # Vitest Browser Mode with the preview provider
 npm run test:browser:watch # keep the browser preview open while editing
 npm run test:oracles      # oracle tests
-npm run test:all          # unit + browser + oracles
+npm run test:all          # SSR + browser + oracles
 ```
 
 `test:browser` uses `@vitest/browser-preview`: it opens a visible Chromium, runs the tests in a real browser, and exits. `test:browser:watch` keeps the preview open. Since this project does not run a CI browser job, the preview provider is the only browser provider configured.
 
-The browser suite covers the same setup/update/context/queueTask/keyed/root behavior as the jsdom suite and drives the Ramen CRUD example end to end.
+There is no jsdom DOM test suite. The browser suite is the single source of truth for DOM behavior: setup/update/context/queueTask/keyed/root, plus the Ramen CRUD example end to end. `jsdom` remains only as the internal runner for `oracle-gaps`, because opening a browser for every mutant would make mutation runs impractical; it is not used to judge correctness.
 
 Current results:
 
