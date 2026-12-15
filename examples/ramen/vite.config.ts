@@ -1,13 +1,23 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  server: {
-    port: 5173,
-    cors: true,
-  },
-  build: {
-    outDir: "dist",
-    emptyOutDir: true,
-    manifest: true,
+  plugins: [cloudflare()],
+  environments: {
+    client: {
+      build: {
+        rollupOptions: {
+          // The Worker renders the HTML shell, so the client build starts at
+          // main.tsx instead of an index.html. Fixed names let the Worker
+          // reference the emitted files without a manifest lookup.
+          input: "src/main.tsx",
+          output: {
+            entryFileNames: "assets/client.js",
+            chunkFileNames: "assets/[name].js",
+            assetFileNames: "assets/[name][extname]",
+          },
+        },
+      },
+    },
   },
 });

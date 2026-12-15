@@ -161,15 +161,33 @@ This is an escape hatch for widgets and client-only screens. The default applica
 
 ## Example
 
-[`examples/ramen`](./examples/ramen) is a Ramen API CRUD app.
+[`examples/ramen`](./examples/ramen) is a Ramen API CRUD app that runs on Cloudflare Workers.
 
 ```sh
 npm run example:ramen
-# SSR app + API: http://localhost:8787
-# Vite client modules: http://localhost:5173
+# App + API: http://localhost:5173
 ```
 
-In production, `npm run example:ramen:build && npm run example:ramen:start` serves the hydrated SSR app and the API from one Hono process on port 8787.
+`cf dev` runs Vite and the Worker in workerd together: Hono renders the SSR page and serves the API, while Vite serves the client modules with HMR. Arguments after `--` are forwarded to Vite:
+
+```sh
+npm --workspace hono-handle-example-ramen run dev -- --host 0.0.0.0
+```
+
+To check the production build locally:
+
+```sh
+npm run example:ramen:build
+npm run example:ramen:start
+# App + API: http://localhost:4173
+```
+
+To deploy, sign in to Cloudflare once, then deploy the Worker:
+
+```sh
+npx cf auth login
+npm run example:ramen:deploy
+```
 
 ## Development
 
