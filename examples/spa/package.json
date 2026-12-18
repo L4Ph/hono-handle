@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/index.ts",
-    "dev:client": "vp dev",
+    "dev:client": "wait-on tcp:8788 && vp dev",
     "build": "vp build",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
@@ -23,6 +23,7 @@
     "concurrently": "^10.1.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
-    "vite-plus": "^1.10.0"
+    "vite-plus": "^1.10.0",
+    "wait-on": "^9.5.1"
   }
 }
