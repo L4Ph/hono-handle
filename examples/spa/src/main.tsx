@@ -8,6 +8,7 @@ if (!container) {
   throw new Error("Missing #app element");
 }
 
+// SPA: #app is empty, so this first render mounts the tree.
 const root = createRoot(container);
 root.render(<App />);
 

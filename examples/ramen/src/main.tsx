@@ -10,6 +10,7 @@ if (!container) {
 }
 
 const initialShops = (window as { __INITIAL_SHOPS__?: Shop[] }).__INITIAL_SHOPS__;
+// SSR: #app already contains server-rendered markup, so this first render hydrates.
 const root = createRoot(container);
 root.render(<App initialShops={initialShops} />);
 

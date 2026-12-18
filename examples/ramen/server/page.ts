@@ -20,6 +20,7 @@ const pageHead = (shops: Shop[]): string => `<!doctype html>
   </head>
   <body>
     <script>window.__INITIAL_SHOPS__ = ${escapeJson(shops)};</script>
+    <!-- SSR: renderToString() has already filled #app. The client hydrates it. -->
     <div id="app">`;
 
 const pageTail = (): string => `</div>
