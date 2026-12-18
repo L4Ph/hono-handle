@@ -13,19 +13,21 @@ npm install
 npm run example:spa
 ```
 
-This starts:
+This starts `cf dev`, which runs the Cloudflare Worker and the Vite client together on `http://localhost:5174`. The API is on the same origin under `/api/*`.
 
-- the Hono API on `http://localhost:8788`
-- the Vite client on `http://localhost:5174` (proxying `/api` to 8788)
-
-Open `http://localhost:5174`.
-
-Production:
+Production preview:
 
 ```sh
 npm run example:spa:build
 npm run example:spa:start
-# UI and API: http://localhost:8788
+# UI and API: http://localhost:4173
+```
+
+Deploy:
+
+```sh
+npx cf auth login
+npm run example:spa:deploy
 ```
 
 ## How it works
@@ -37,4 +39,5 @@ npm run example:spa:start
 - `handle.queueTask()` focuses the input after mount.
 - `handle.signal` aborts the initial request on unmount.
 - Keyed `TodoItem` components preserve their identity while the list changes.
-- `server/index.ts` serves the API in dev and the built SPA in production.
+- `server/index.ts` is a Cloudflare Worker that serves the Hono API.
+- `cloudflare.config.ts` serves the built SPA assets and falls back to `index.html` for client-side routes.

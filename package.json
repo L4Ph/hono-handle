@@ -53,7 +53,8 @@
     "example:spa": "npm run build && npm --workspace hono-handle-example-spa run dev",
     "example:spa:build": "npm run build && npm --workspace hono-handle-example-spa run build",
     "example:spa:check": "npm run build && npm --workspace hono-handle-example-spa run typecheck",
-    "example:spa:start": "npm run example:spa:build && npm --workspace hono-handle-example-spa run start"
+    "example:spa:start": "npm run example:spa:build && npm --workspace hono-handle-example-spa run start",
+    "example:spa:deploy": "npm run build && npm --workspace hono-handle-example-spa run deploy"
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.7",

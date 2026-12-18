@@ -4,26 +4,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
-    "dev:server": "tsx watch server/index.ts",
-    "dev:client": "wait-on tcp:8788 && vp dev",
-    "build": "vp build",
-    "start": "tsx server/index.ts",
-    "typecheck": "tsc --noEmit",
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "start": "vp -C . preview",
+    "typecheck": "cf workers types && tsc --noEmit",
     "preview": "npm run build && npm run start"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
     "@hono/zod-validator": "^0.9.1",
     "hono": "^5.0.3",
     "hono-handle": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0",
-    "tsx": "^4.23.16",
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
     "typescript": "^7.0.2",
-    "vite-plus": "^1.10.0",
-    "wait-on": "^9.5.1"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite-plus": "^1.10.0"
   }
 }

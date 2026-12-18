@@ -1,15 +1,10 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  plugins: [cloudflare()],
   server: {
     port: 5174,
     strictPort: true,
-    proxy: {
-      "/api": "http://localhost:8788",
-    },
-  },
-  build: {
-    outDir: "dist",
-    emptyOutDir: true,
   },
 });

@@ -6,7 +6,9 @@ export type { Todo };
 
 const client = hc<AppType>("/");
 
-const readError = async (response: Response): Promise<string> => {
+type JsonResponse = { json(): Promise<unknown> };
+
+const readError = async (response: JsonResponse): Promise<string> => {
   try {
     const data = (await response.json()) as { error?: unknown };
     return typeof data.error === "string" ? data.error : "Request failed";

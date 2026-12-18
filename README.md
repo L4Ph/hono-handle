@@ -170,8 +170,7 @@ npm run example:ramen
 # App + API: http://localhost:5173
 
 npm run example:spa
-# SPA: http://localhost:5174
-# API: http://localhost:8788
+# App + API: http://localhost:5174
 ```
 
 `cf dev` runs Vite and the Worker in workerd together: Hono renders the SSR page and serves the API, while Vite serves the client modules with HMR. Arguments after `--` are forwarded to Vite:
@@ -193,14 +192,15 @@ The SPA example also has a production build:
 ```sh
 npm run example:spa:build
 npm run example:spa:start
-# SPA + API: http://localhost:8788
+# SPA + API: http://localhost:4173
 ```
 
-To deploy the Ramen Worker, sign in to Cloudflare once, then deploy:
+To deploy either Worker, sign in to Cloudflare once, then deploy:
 
 ```sh
 npx cf auth login
 npm run example:ramen:deploy
+npm run example:spa:deploy
 ```
 
 ## Development
