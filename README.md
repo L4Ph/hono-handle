@@ -159,13 +159,19 @@ This is an escape hatch for widgets and client-only screens. The default applica
 - Setup components are synchronous.
 - `update()` is component-level, not fine-grained like signals.
 
-## Example
+## Examples
 
-[`examples/ramen`](./examples/ramen) is a Ramen API CRUD app that runs on Cloudflare Workers.
+[`examples/ramen`](./examples/ramen) is an SSR + hydration Ramen API CRUD app that runs on Cloudflare Workers.
+
+[`examples/spa`](./examples/spa) is a client-only Todo SPA with Hono RPC and no SSR or hydration.
 
 ```sh
 npm run example:ramen
 # App + API: http://localhost:5173
+
+npm run example:spa
+# SPA: http://localhost:5174
+# API: http://localhost:8788
 ```
 
 `cf dev` runs Vite and the Worker in workerd together: Hono renders the SSR page and serves the API, while Vite serves the client modules with HMR. Arguments after `--` are forwarded to Vite:
@@ -182,7 +188,15 @@ npm run example:ramen:start
 # App + API: http://localhost:4173
 ```
 
-To deploy, sign in to Cloudflare once, then deploy the Worker:
+The SPA example also has a production build:
+
+```sh
+npm run example:spa:build
+npm run example:spa:start
+# SPA + API: http://localhost:8788
+```
+
+To deploy the Ramen Worker, sign in to Cloudflare once, then deploy:
 
 ```sh
 npx cf auth login

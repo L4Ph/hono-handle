@@ -49,7 +49,11 @@
     "pretest": "npm run build",
     "pretest:browser": "npm run build",
     "pretest:browser:watch": "npm run build",
-    "precheck": "npm run build"
+    "precheck": "npm run build",
+    "example:spa": "npm run build && npm --workspace hono-handle-example-spa run dev",
+    "example:spa:build": "npm run build && npm --workspace hono-handle-example-spa run build",
+    "example:spa:check": "npm run build && npm --workspace hono-handle-example-spa run typecheck",
+    "example:spa:start": "npm run example:spa:build && npm --workspace hono-handle-example-spa run start"
   },
   "devDependencies": {
     "@tanstack/oracles": "^0.0.7",

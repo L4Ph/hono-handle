@@ -1,0 +1,264 @@
+:root {
+  color-scheme: light;
+  --bg: #eef3ee;
+  --surface: #fffdf8;
+  --ink: #18251d;
+  --muted: #627166;
+  --line: #d9e3da;
+  --accent: #1f7a4d;
+  --accent-dark: #155c3a;
+  --danger: #b43b3b;
+  --shadow: 0 24px 60px rgba(24, 37, 29, 0.12);
+  --font: "Avenir Next", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(31, 122, 77, 0.18), transparent 30rem),
+    radial-gradient(circle at 90% 18%, rgba(220, 168, 74, 0.16), transparent 28rem), var(--bg);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.app {
+  width: min(46rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 4.5rem 0 3rem;
+}
+
+.hero {
+  margin-bottom: 2rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.5rem;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, 7vw, 4rem);
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.lede {
+  max-width: 34rem;
+  margin: 1rem 0 0;
+  color: var(--muted);
+}
+
+.lede code {
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.35rem;
+  background: rgba(31, 122, 77, 0.09);
+  color: var(--accent-dark);
+  font-size: 0.9em;
+}
+
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.add {
+  display: flex;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.add input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  outline: none;
+  background: #fff;
+  color: var(--ink);
+}
+
+.add input::placeholder {
+  color: #9aa79d;
+}
+
+.add input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(31, 122, 77, 0.14);
+}
+
+.button {
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.button--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.button--primary:hover:not(:disabled) {
+  border-color: var(--accent-dark);
+  background: var(--accent-dark);
+}
+
+.button--ghost {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3.5rem;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.todo:last-child {
+  border-bottom: 0;
+}
+
+.todo__label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.todo__label input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.todo__label span {
+  overflow-wrap: anywhere;
+}
+
+.todo--done .todo__label span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.todo__delete {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #9aa79d;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.todo__delete:hover {
+  background: rgba(180, 59, 59, 0.09);
+  color: var(--danger);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  gap: 0.2rem;
+  padding: 3rem 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty span {
+  font-size: 1.8rem;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.error {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgba(180, 59, 59, 0.2);
+  background: rgba(180, 59, 59, 0.07);
+  color: var(--danger);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--line);
+  background: #fbfaf5;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 30rem) {
+  .app {
+    padding-top: 2.5rem;
+  }
+
+  .add {
+    flex-direction: column;
+  }
+}
